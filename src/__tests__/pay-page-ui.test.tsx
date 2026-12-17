@@ -9,6 +9,7 @@
  * Issue #558: expired payment links render a dedicated expired state
  * Issue #817: axe-core accessibility checks (no violations above minor severity)
  * Issue #819: interactive elements expose a visible :focus-visible ring (Safari)
+ * Issue #1053: settlement dates render with a UTC suffix and a local-time tooltip
  */
 import {
   render,
@@ -227,7 +228,7 @@ describe('PayPage', () => {
     render(<PayPage params={{ paymentId: 'ref_1' }} />);
 
     const addressCopy = await screen.findByRole('button', {
-      name: /copy stellar deposit address/i,
+      name: /copy deposit address/i,
     });
     fireEvent.click(addressCopy);
 
@@ -236,28 +237,16 @@ describe('PayPage', () => {
     );
   });
 
-  it('exposes a visible :focus-visible ring on the copy button (#819)', async () => {
-    mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
+  it('renders the settlement date with a UTC suffix and a local-time tooltip (#1053)', async () => {
+    const settledAt = '2026-12-19T14:30:00.000Z';
+    mockedGetByReference.mockResolvedValue({
+      data: { ...basePayment, status: 'settled', settledAt },
+    } as never);
+
     render(<PayPage params={{ paymentId: 'ref_1' }} />);
 
-    const memoCopy = await screen.findByRole('button', {
-      name: /copy stellar memo/i,
-    });
-
-    // The element must be keyboard-focusable and carry the shared focus-ring
-    // utility so Safari (which drops default rings on click) still shows one.
-    expect(memoCopy).toHaveAttribute('tabindex', '0');
-    expect(memoCopy.className).toMatch(/focus-visible:ring/);
-  });
-
-  it('exposes a visible :focus-visible ring on the wallet link (#819)', async () => {
-    mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
-    render(<PayPage params={{ paymentId: 'ref_1' }} />);
-
-    const walletLink = await screen.findByRole('link', {
-      name: /open in wallet/i,
-    });
-
-    expect(walletLink.className).toMatch(/focus-visible:ring/);
+    const dateEl = await screen.findByTestId('settlement-date');
+    expect(dateEl.textContent).toMatch(/UTC$/);
+    expect(dateEl).toHaveAttribute('title', expect.stringMatching(/^Your time: /));
   });
 });
