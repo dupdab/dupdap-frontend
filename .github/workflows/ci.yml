@@ -47,5 +47,110 @@ jobs:
         env:
           ANALYZE: 'true'
 
+      - name: Save bundle stats artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-stats
+          path: .next/analyze
+          if-no-files-found: warn
+
       - name: Test
         run: npm test -- --run
+
+  bundle-size:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and analyze current branch
+        run: npm run analyze
+        env:
+          ANALYZE: 'true'
+
+      - name: Save current bundle stats
+        run: |
+          mkdir -p /tmp/bundle-current
+          cp -r .next/analyze /tmp/bundle-current/ 2>/dev/null || true
+          node -e "const fs=require('fs');const p='.next/analyze';const out={};if(fs.existsSync(p)){for(const f of fs.readdirSync(p)){const s=fs.statSync(p+'/'+f);if(s.isFile())out[f]=s.size;}}fs.writeFileSync('/tmp/bundle-current/stats.json',JSON.stringify(out,null,2));"
+
+      - name: Checkout main for baseline
+        run: |
+          git fetch origin main --depth=1
+          git checkout origin/main -- . 2>/dev/null || true
+
+      - name: Build and analyze main baseline
+        run: npm run analyze
+        env:
+          ANALYZE: 'true'
+
+      - name: Save baseline bundle stats
+        run: |
+          mkdir -p /tmp/bundle-baseline
+          node -e "const fs=require('fs');const p='.next/analyze';const out={};if(fs.existsSync(p)){for(const f of fs.readdirSync(p)){const s=fs.statSync(p+'/'+f);if(s.isFile())out[f]=s.size;}}fs.writeFileSync('/tmp/bundle-baseline/stats.json',JSON.stringify(out,null,2));"
+
+      - name: Compare bundle stats and comment on PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const current = JSON.parse(fs.readFileSync('/tmp/bundle-current/stats.json', 'utf8'));
+            const baseline = JSON.parse(fs.readFileSync('/tmp/bundle-baseline/stats.json', 'utf8'));
+            const keys = Array.from(new Set([...Object.keys(current), ...Object.keys(baseline)])).sort();
+            const fmt = (n) => (n / 1024).toFixed(2) + ' KB';
+            let totalCurrent = 0;
+            let totalBaseline = 0;
+            const rows = keys.map((k) => {
+              const c = current[k] || 0;
+              const b = baseline[k] || 0;
+              totalCurrent += c;
+              totalBaseline += b;
+              const diff = c - b;
+              const sign = diff > 0 ? '+' : '';
+              return `| ${k} | ${fmt(b)} | ${fmt(c)} | ${sign}${fmt(diff)} |`;
+            });
+            const totalDiff = totalCurrent - totalBaseline;
+            const totalSign = totalDiff > 0 ? '+' : '';
+            const body = [
+              '## Bundle size report',
+              '',
+              '| File | main | PR | Diff |',
+              '| --- | --- | --- | --- |',
+              ...rows,
+              `| **Total** | **${fmt(totalBaseline)}** | **${fmt(totalCurrent)}** | **${totalSign}${fmt(totalDiff)}** |`,
+            ].join('\n');
+            const marker = '<!-- bundle-size-report -->';
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            const fullBody = `${marker}\n${body}`;
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body: fullBody,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body: fullBody,
+              });
+            }

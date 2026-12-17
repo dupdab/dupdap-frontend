@@ -10,6 +10,7 @@
     "dev:mock": "NEXT_PUBLIC_API_MOCKING=enabled next dev",
     "prebuild": "node scripts/validate-env.mjs",
     "analyze": "ANALYZE=true next build",
+    "analyze:stats": "ANALYZE=true next build --profile",
     "build": "next build",
     "postbuild": "next-sitemap",
     "start": "next start",

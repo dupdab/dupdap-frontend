@@ -3,6 +3,10 @@ const { withSentryConfig } = require('@sentry/nextjs');
 const withBundleAnalyzer = require('@next/bundle-analyzer')({
   enabled: process.env.ANALYZE === 'true',
   openAnalyzer: false,
+  // Emit machine-readable stats so CI can diff bundle size against the main
+  // branch baseline (see .github/workflows/bundle-size.yml).
+  generateStatsFile: process.env.ANALYZE === 'true',
+  statsFilename: 'bundle-stats.json',
 });
 const withPWA = require('next-pwa')({
   dest: 'public',
