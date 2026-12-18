@@ -166,3 +166,8 @@ Notes:
   fail the 4.5:1 threshold for normal text.
 - When introducing new brand tokens, verify contrast with a WCAG contrast checker
   before use in text/background pairings.
+
+## Handsoff notes
+
+<!-- handsoff-issue-1032 -->
+- #1032: dashboard: payment list row checkbox does not select the row visually on keyboard focus
