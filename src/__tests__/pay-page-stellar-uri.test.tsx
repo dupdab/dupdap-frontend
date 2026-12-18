@@ -152,4 +152,61 @@ describe('PayPage — stellarUri construction', () => {
     await screen.findByTestId('qrcode');
     expect(screen.queryByTestId('pay-with-freighter')).not.toBeInTheDocument();
   });
+
+  it('matches the QR code container snapshot', async () => {
+    mockGetByReference.mockResolvedValueOnce({
+      data: {
+        id: 'pay-006',
+        reference: 'REF-006',
+        amountUsd: 30,
+        amountXlm: 120,
+        status: 'pending',
+        description: 'Snapshot payment',
+        stellarMemo: 'MEMO-SNAPSHOT',
+        stellarDepositAddress: 'GADDRSNAPSHOT000000000',
+        createdAt: new Date().toISOString(),
+      },
+    } as any);
+
+    render(<PayPage params={{ paymentId: 'REF-006' }} />);
+
+    const qrElement = await screen.findByTestId('qrcode');
+    const container = qrElement.parentElement ?? qrElement;
+    expect(container).toMatchSnapshot();
+  });
+
+  it('shows fallback text when URI generation fails', async () => {
+    mockGetByReference.mockResolvedValueOnce({
+      data: {
+        id: 'pay-007',
+        reference: 'REF-007',
+        amountUsd: 40,
+        amountXlm: 160,
+        status: 'pending',
+        description: 'URI failure',
+        stellarMemo: 'MEMO-FAIL',
+        stellarDepositAddress: 'GADDRFAIL0000000000000',
+        createdAt: new Date().toISOString(),
+      },
+    } as any);
+
+    const encodeSpy = vi
+      .spyOn(globalThis, 'encodeURIComponent')
+      .mockImplementation(() => {
+        throw new Error('URI encoding failed');
+      });
+
+    try {
+      render(<PayPage params={{ paymentId: 'REF-007' }} />);
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('qrcode')).not.toBeInTheDocument();
+      });
+      expect(
+        screen.getByText(/unable to generate.*payment uri/i)
+      ).toBeInTheDocument();
+    } finally {
+      encodeSpy.mockRestore();
+    }
+  });
 });

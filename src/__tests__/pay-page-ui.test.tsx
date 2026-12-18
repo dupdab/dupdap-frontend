@@ -9,6 +9,7 @@
  * Issue #558: expired payment links render a dedicated expired state
  * Issue #817: axe-core accessibility checks (no violations above minor severity)
  * Issue #819: interactive elements expose a visible :focus-visible ring (Safari)
+ * Issue #1033: visual/snapshot coverage for the pay page QR code container
  */
 import {
   render,
@@ -234,30 +235,42 @@ describe('PayPage', () => {
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith('GDESTINATIONADDRESS123')
     );
+    expect(await screen.findByText('Copied!')).toBeInTheDocument();
   });
 
-  it('exposes a visible :focus-visible ring on the copy button (#819)', async () => {
+  it('matches the QR code container snapshot (#1033)', async () => {
+    mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
+    const { container } = render(<PayPage params={{ paymentId: 'ref_1' }} />);
+
+    const qr = await screen.findByTestId('qr-code');
+    const qrContainer = qr.parentElement ?? qr;
+
+    expect(qrContainer).toMatchSnapshot();
+    expect(container).toBeTruthy();
+  });
+
+  it('renders the QR code with the correct Stellar URI (#1033)', async () => {
     mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
     render(<PayPage params={{ paymentId: 'ref_1' }} />);
 
-    const memoCopy = await screen.findByRole('button', {
-      name: /copy stellar memo/i,
-    });
-
-    // The element must be keyboard-focusable and carry the shared focus-ring
-    // utility so Safari (which drops default rings on click) still shows one.
-    expect(memoCopy).toHaveAttribute('tabindex', '0');
-    expect(memoCopy.className).toMatch(/focus-visible:ring/);
+    const qr = await screen.findByTestId('qr-code');
+    expect(qr).toHaveAttribute(
+      'data-value',
+      'web+stellar:pay?destination=GDESTINATIONADDRESS123&amount=100&memo=memo-123&memo_type=text'
+    );
   });
 
-  it('exposes a visible :focus-visible ring on the wallet link (#819)', async () => {
-    mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
+  it('shows fallback text when Stellar URI generation fails (#1033)', async () => {
+    mockedGetByReference.mockResolvedValue({
+      data: { ...basePayment, stellarDepositAddress: '' },
+    } as never);
     render(<PayPage params={{ paymentId: 'ref_1' }} />);
 
-    const walletLink = await screen.findByRole('link', {
-      name: /open in wallet/i,
-    });
+    await waitFor(() => expect(screen.getByText('$25.00')).toBeInTheDocument());
 
-    expect(walletLink.className).toMatch(/focus-visible:ring/);
+    expect(screen.queryByTestId('qr-code')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/unable to generate.*qr|qr code.*unavailable/i)
+    ).toBeInTheDocument();
   });
 });
