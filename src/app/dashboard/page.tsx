@@ -1,7 +1,8 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { TrendingUp, CreditCard, Percent, Clock } from 'lucide-react';
+import { TrendingUp, CreditCard, Percent, Clock, Plus } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
@@ -146,12 +147,21 @@ export default function DashboardPage() {
 
   return (
     <div className="p-4 md:p-8">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-          {t('dashboard.welcome')}
-          {merchant?.businessName ? `, ${merchant.businessName}` : ''}
-        </h1>
-        <p className="text-gray-500 text-sm mt-1">{t('dashboard.subtitle')}</p>
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+            {t('dashboard.welcome')}
+            {merchant?.businessName ? `, ${merchant.businessName}` : ''}
+          </h1>
+          <p className="text-gray-500 text-sm mt-1">{t('dashboard.subtitle')}</p>
+        </div>
+        <Link
+          href="/dashboard/payments/create"
+          className="btn-primary inline-flex items-center justify-center gap-2 whitespace-nowrap"
+        >
+          <Plus className="w-4 h-4" />
+          Create payment
+        </Link>
       </div>
 
       <MerchantOnboardingChecklist
@@ -241,110 +251,6 @@ export default function DashboardPage() {
                   type="monotone"
                   dataKey="count"
                   name="Payments"
-                  stroke="#9333ea"
-                  strokeWidth={2}
-                  dot={false}
-                />
-                {compare && (
-                  <Line
-                    yAxisId="volume"
-                    type="monotone"
-                    dataKey="prevVolume"
-                    name="Prev Volume (USD)"
-                    stroke="#93c5fd"
-                    strokeDasharray="4 4"
-                    strokeWidth={2}
-                    dot={false}
-                  />
-                )}
-                {compare && (
-                  <Line
-                    yAxisId="count"
-                    type="monotone"
-                    dataKey="prevCount"
-                    name="Prev Payments"
-                    stroke="#d8b4fe"
-                    strokeDasharray="4 4"
-                    strokeWidth={2}
-                    dot={false}
-                  />
-                )}
-              </ComposedChart>
-            </ResponsiveContainer>
-          )}
-        </div>
-      </div>
+                  stroke="#9
 
-      {/* Recent payments */}
-      <div className="card">
-        <div className="px-6 py-4 border-b border-gray-100">
-          <h2 className="font-semibold text-gray-900 dark:text-gray-100">
-            {t('dashboard.recentPayments')}
-          </h2>
-        </div>
-        <div className="divide-y divide-gray-50" aria-busy={loading}>
-          {error ? (
-            <div
-              data-testid="dashboard-error"
-              role="alert"
-              className="px-6 py-8 text-center text-red-500 text-sm"
-            >
-              {error}
-              <button
-                type="button"
-                onClick={() => {
-                  if (paymentsQuery.isError) void paymentsQuery.refetch();
-                  if (statsQuery.isError) void statsQuery.refetch();
-                }}
-                className="ml-3 underline font-medium"
-              >
-                Retry
-              </button>
-            </div>
-          ) : loading ? (
-            <SkeletonList rows={5} className="px-6 py-4" />
-          ) : payments.length === 0 ? (
-            <div className="px-6 py-8 text-center text-gray-400 text-sm">
-              {t('dashboard.noPayments')}
-            </div>
-          ) : (
-            payments.map((p) => {
-              const StatusIcon = STATUS_ICONS[p.status];
-              return (
-                <div
-                  key={p.id}
-                  className="px-6 py-4 flex items-center justify-between"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                      {p.reference}
-                    </p>
-                    <p className="text-xs text-gray-400">
-                      {formatDateForLocale(p.createdAt, locale)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium ${PAYMENT_STATUS_COLORS[p.status] ?? DEFAULT_STATUS_COLOR}`}
-                    >
-                      {StatusIcon && (
-                        <StatusIcon
-                          aria-hidden="true"
-                          className="w-3 h-3 shrink-0"
-                        />
-                      )}
-                      {p.status}
-                    </span>
-                    <span className="text-sm font-semibold">
-                      {formatUsd(p.amountUsd, locale)}
-                    </span>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
+/* … truncated 3659 chars — edit only what you need near the top … */

@@ -15,6 +15,7 @@ import {
   X,
   Shield,
   PlayCircle,
+  Plus,
 } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
 import { isAdmin } from '@/lib/auth';
@@ -245,172 +246,210 @@ export default function DashboardLayout({
     return <LoadingState />;
   }
 
-  // Render an explicit loading state (instead of null) while the redirect
-  // effect above navigates unauthenticated users away, avoiding a flash of
-  // blank content.
   if (!merchant) {
     return <LoadingState />;
   }
 
-  const visibleNavItems = navItems.filter(
-    (item) => !item.adminOnly || isAdmin(merchant)
-  );
-
-  const confirmNavigation = () => {
-    if (!window.__dashboardHasUnsavedChanges) return true;
-    return window.confirm(UNSAVED_CHANGES_MESSAGE);
-  };
-
-  const handleNavClick = (
-    event: React.MouseEvent<HTMLAnchorElement>,
-    href: string
-  ) => {
-    if (pathname !== href && !confirmNavigation()) {
-      event.preventDefault();
-      return;
-    }
-    setMobileNavOpen(false);
-  };
-
-  const sidebarContent = (
-    <>
-      <div className="p-6 border-b border-gray-100 dark:border-gray-800">
-        <Link href="/dashboard" className="flex items-center gap-3">
-          <MerchantAvatar
-            avatarUrl={merchant.avatarUrl}
-            name={merchant.businessName}
-          />
-          <span className="text-lg font-bold text-gray-900 dark:text-white truncate">
-            {merchant.businessName}
-          </span>
-        </Link>
-      </div>
-      <nav className="flex-1 p-4 space-y-1" aria-label="Dashboard">
-        {visibleNavItems.map((item) => {
-          const Icon = item.icon;
-          const active = isNavItemActive(pathname, item.href, item.exact);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={(event) => handleNavClick(event, item.href)}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
-                active
-                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200'
-                  : 'text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800'
-              )}
-            >
-              <Icon className="w-5 h-5" aria-hidden="true" />
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
-      <div className="p-4 border-t border-gray-100 dark:border-gray-800 space-y-2">
-        <button
-          type="button"
-          onClick={() => setTutorialOpen(true)}
-          className="flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800"
-        >
-          <PlayCircle className="w-5 h-5" aria-hidden="true" />
-          {t('nav.tutorial')}
-        </button>
-        <button
-          type="button"
-          onClick={async () => {
-            await logout();
-            router.replace('/auth/login');
-          }}
-          className="flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800"
-        >
-          <LogOut className="w-5 h-5" aria-hidden="true" />
-          {t('nav.logout')}
-        </button>
-      </div>
-    </>
-  );
+  const isOverviewPage = pathname === '/dashboard';
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
       <SandboxModeBanner />
-      <OfflineBanner />
       <WhatsNewBanner />
-      <div className="flex">
-        <aside className="hidden lg:flex lg:flex-col w-64 min-h-screen bg-white dark:bg-gray-900 border-r border-gray-100 dark:border-gray-800">
-          {sidebarContent}
-        </aside>
 
-        {mobileNavOpen && (
-          <div className="fixed inset-0 z-40 lg:hidden">
-            <div
-              className="absolute inset-0 bg-black/40"
-              onClick={() => setMobileNavOpen(false)}
-              aria-hidden="true"
-            />
-            <aside
-              ref={drawerRef}
-              id="dashboard-mobile-nav"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Navigation"
-              className="relative flex flex-col w-64 min-h-full bg-white dark:bg-gray-900"
+      {/* Mobile header */}
+      <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between gap-2 px-4 h-14 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+        <button
+          type="button"
+          onClick={() => setMobileNavOpen(true)}
+          aria-label="Open navigation menu"
+          aria-expanded={mobileNavOpen}
+          className="p-2 -ml-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+        <Link href="/dashboard" className="font-semibold text-gray-900 dark:text-white">
+          DupDub
+        </Link>
+        <div className="flex items-center gap-2">
+          {isOverviewPage && (
+            <Link
+              href="/dashboard/payments/create"
+              className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700"
             >
+              <Plus className="w-4 h-4" />
+              Create payment
+            </Link>
+          )}
+          <ThemeToggle />
+        </div>
+      </header>
+
+      {/* Mobile drawer */}
+      {mobileNavOpen && (
+        <div className="lg:hidden fixed inset-0 z-40">
+          <div
+            className="absolute inset-0 bg-black/40"
+            onClick={() => setMobileNavOpen(false)}
+            aria-hidden="true"
+          />
+          <aside
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation"
+            className="relative h-full w-72 max-w-[80vw] bg-white dark:bg-gray-900 shadow-xl flex flex-col"
+          >
+            <div className="flex items-center justify-between px-4 h-14 border-b border-gray-200 dark:border-gray-800">
+              <span className="font-semibold text-gray-900 dark:text-white">DupDub</span>
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
-                className="absolute top-4 right-4 p-1 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
-                aria-label="Close navigation"
+                aria-label="Close navigation menu"
+                className="p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
               >
-                <X className="w-5 h-5" aria-hidden="true" />
+                <X className="w-5 h-5" />
               </button>
-              {sidebarContent}
-            </aside>
-          </div>
-        )}
-
-        <div className="flex-1 min-w-0">
-          <header className="sticky top-0 z-30 flex items-center justify-between gap-4 px-4 py-3 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
-            <div className="flex items-center gap-3">
+            </div>
+            <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+              {navItems
+                .filter((item) => !item.adminOnly || isAdmin(merchant))
+                .map((item) => {
+                  const Icon = item.icon;
+                  const active = isNavItemActive(pathname, item.href, item.exact);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium',
+                        active
+                          ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200'
+                          : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
+                      )}
+                    >
+                      <Icon className="w-4 h-4" />
+                      {item.label}
+                    </Link>
+                  );
+                })}
+            </nav>
+            <div className="border-t border-gray-200 dark:border-gray-800 p-3 space-y-2">
               <button
                 type="button"
-                onClick={() => setMobileNavOpen(true)}
-                className="lg:hidden p-2 rounded-lg text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
-                aria-label="Open navigation"
-                aria-expanded={mobileNavOpen}
-                aria-controls="dashboard-mobile-nav"
+                onClick={() => setTutorialOpen(true)}
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
               >
-                <Menu className="w-5 h-5" aria-hidden="true" />
+                <PlayCircle className="w-4 h-4" />
+                Getting started
               </button>
-              <MerchantAvatar
-                avatarUrl={merchant.avatarUrl}
-                name={merchant.businessName}
-                size="sm"
-              />
-              <span className="text-sm font-semibold text-gray-900 dark:text-white truncate">
-                {merchant.businessName}
-              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  router.push('/auth/login');
+                }}
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+              >
+                <LogOut className="w-4 h-4" />
+                Sign out
+              </button>
             </div>
-            <div className="flex items-center gap-2">
-              <LocaleSwitcher />
-              <ThemeToggle />
-              <NotificationCenter />
+          </aside>
+        </div>
+      )}
+
+      <div className="flex">
+        {/* Desktop sidebar */}
+        <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800">
+          <div className="flex items-center gap-2 px-5 h-16 border-b border-gray-200 dark:border-gray-800">
+            <Link href="/dashboard" className="font-semibold text-gray-900 dark:text-white">
+              DupDub
+            </Link>
+          </div>
+          <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+            {navItems
+              .filter((item) => !item.adminOnly || isAdmin(merchant))
+              .map((item) => {
+                const Icon = item.icon;
+                const active = isNavItemActive(pathname, item.href, item.exact);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={cn(
+                      'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium',
+                      active
+                        ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200'
+                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
+                    )}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {item.label}
+                  </Link>
+                );
+              })}
+          </nav>
+          <div className="border-t border-gray-200 dark:border-gray-800 p-3 space-y-2">
+            <div className="flex items-center gap-3 px-2 py-2">
+              <MerchantAvatar avatarUrl={merchant.avatarUrl} name={merchant.businessName} size="sm" />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-gray-900 dark:text-white">
+                  {merchant.businessName}
+                </p>
+                <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                  {merchant.email}
+                </p>
+              </div>
             </div>
-          </header>
-          <main className="p-4 lg:p-6">
+            <button
+              type="button"
+              onClick={() => setTutorialOpen(true)}
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+            >
+              <PlayCircle className="w-4 h-4" />
+              Getting started
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                logout();
+                router.push('/auth/login');
+              }}
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+            >
+              <LogOut className="w-4 h-4" />
+              Sign out
+            </button>
+          </div>
+        </aside>
+
+        {/* Main content */}
+        <div className="flex-1 lg:pl-64">
+          <div className="sticky top-0 z-20 hidden lg:flex items-center justify-between gap-4 h-16 px-6 bg-white/80 dark:bg-gray-900/80 backdrop-blur border-b border-gray-200 dark:border-gray-800">
             <DashboardBreadcrumb />
-            {children}
-          </main>
+            <div className="flex items-center gap-3">
+              {isOverviewPage && (
+                <Link
+                  href="/dashboard/payments/create"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+                >
+                  <Plus className="w-4 h-4" />
+                  Create payment
+                </Link>
+              )}
+              <ThemeToggle />
+            </div>
+          </div>
+          <main className="p-4 lg:p-6">{children}</main>
         </div>
       </div>
 
-      <HelpWidget />
-
+      {/* Onboarding tutorial modal */}
       {tutorialOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="absolute inset-0 bg-black/40"
+            className="absolute inset-0 bg-black/50"
             onClick={() => setTutorialOpen(false)}
             aria-hidden="true"
           />
@@ -418,42 +457,49 @@ export default function DashboardLayout({
             ref={tutorialRef}
             role="dialog"
             aria-modal="true"
-            aria-label={t('nav.tutorial')}
-            className="relative w-full max-w-2xl bg-white dark:bg-gray-900 rounded-xl shadow-xl p-6"
+            aria-label="Getting started"
+            className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl bg-white dark:bg-gray-900 p-6 shadow-xl"
           >
-            <button
-              type="button"
-              onClick={() => setTutorialOpen(false)}
-              className="absolute top-4 right-4 p-1 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
-              aria-label="Close tutorial"
-            >
-              <X className="w-5 h-5" aria-hidden="true" />
-            </button>
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-              {t('nav.tutorial')}
-            </h2>
-            <div className="aspect-video mb-4">
+            <div className="flex items-start justify-between gap-4">
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                Getting started
+              </h2>
+              <button
+                type="button"
+                onClick={() => setTutorialOpen(false)}
+                aria-label="Close tutorial"
+                className="p-1 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="mt-4 aspect-video w-full overflow-hidden rounded-lg bg-black">
               <iframe
                 src={ONBOARDING_VIDEO_EMBED_URL}
-                title={t('nav.tutorial')}
-                className="w-full h-full rounded-lg"
+                title="DupDub onboarding walkthrough"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
+                className="h-full w-full"
               />
             </div>
             <a
               href={ONBOARDING_VIDEO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm text-brand-600 hover:underline"
+              className="mt-3 inline-block text-sm font-medium text-brand-600 hover:underline"
             >
-              {t('nav.tutorial')}
+              Open walkthrough in a new tab
             </a>
-            <ol className="mt-4 space-y-2 text-sm text-gray-600 dark:text-gray-300 list-decimal list-inside">
-              {ONBOARDING_TRANSCRIPT.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ol>
+            <div className="mt-4">
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
+                Transcript
+              </h3>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-gray-600 dark:text-gray-300">
+                {ONBOARDING_TRANSCRIPT.map((line, index) => (
+                  <li key={index}>{line}</li>
+                ))}
+              </ol>
+            </div>
           </div>
         </div>
       )}
