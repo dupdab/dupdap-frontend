@@ -29,6 +29,21 @@ Folders in square brackets map to URL params, e.g. `src/app/pay/[paymentId]/page
 
 Parallel routes (`@slot` folders rendered as props of the parent layout) are not used in this project. Reach for them only when a layout must render several independent sections that load or fail separately, or for modal-over-page patterns together with intercepting routes. Otherwise use ordinary components.
 
+## Content Security Policy (CSP) and nonces
+
+Scripts are protected with a strict, nonce-based Content Security Policy instead of `'unsafe-inline'`.
+
+- `src/middleware.ts` generates a fresh, per-request nonce (a random base64 value) and sets the `Content-Security-Policy` response header. The script directive uses `'nonce-<value>'` (plus `'strict-dynamic'`) rather than `'unsafe-inline'`.
+- The nonce is forwarded to the app through a request header (e.g. `x-nonce`) so server components can read it with `headers()` and pass it to Next.js inline scripts (for example `<Script nonce={nonce}>` or the `nonce` prop on the root layout's script tags).
+- Because the nonce changes on every request, routes that rely on it must be rendered dynamically; do not statically cache pages that embed the nonce.
+- Keep the CSP in one place (the middleware) so the header and the nonce passed to the app can never drift apart.
+
+### Testing the CSP
+
+1. Run the app locally and load a page, then inspect the response headers to confirm `Content-Security-Policy` contains `'nonce-...'` and no `'unsafe-inline'` in `script-src`.
+2. Paste the deployed URL (or the header value) into a CSP evaluator such as <https://csp-evaluator.withgoogle.com> and confirm there are no high-severity findings for `script-src`.
+3. Check the browser console for CSP violations; inline scripts emitted by Next.js should carry the nonce and load without errors.
+
 ## Related conventions
 
 - Tests sit next to the code (`*.test.tsx`) or in `src/__tests__`.
