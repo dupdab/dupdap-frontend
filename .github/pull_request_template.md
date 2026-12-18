@@ -1,15 +1,9 @@
 ## Summary
 
-<!-- Briefly explain what changes were made and why. -->
-
-## Related Issues
-
-<!-- Use closing keywords: Closes #123 -->
+<!-- Describe the change and link the related issue. -->
 
 ## Checklist
 
-- [ ] Branch naming follows `feat/`, `fix/`, `docs/`, `chore/` conventions
-- [ ] Code builds cleanly without lint or TypeScript warnings (`npm run verify`)
-- [ ] Tests added/updated to cover new functionality
-- [ ] Follows project design conventions and accessibility guidelines
-- [ ] No secrets or unneeded files committed
+- [ ] Tests added/updated where applicable
+- [ ] Storybook story added for every component added in this PR
+- [ ] `npm run build-storybook` passes locally
