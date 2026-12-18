@@ -166,3 +166,11 @@ Notes:
   fail the 4.5:1 threshold for normal text.
 - When introducing new brand tokens, verify contrast with a WCAG contrast checker
   before use in text/background pairings.
+
+## Handsoff notes
+
+<!-- handsoff-issue-1022 -->
+- #1022: dashboard: analytics chart tooltips do not show absolute values — only percentages shown
+
+<!-- handsoff-issue-1023 -->
+- #1023: dashboard: settings page bank account section shows no connection status — merchants don't know if payout is configured

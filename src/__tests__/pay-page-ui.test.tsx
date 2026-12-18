@@ -10,6 +10,7 @@
  * Issue #817: axe-core accessibility checks (no violations above minor severity)
  * Issue #819: interactive elements expose a visible :focus-visible ring (Safari)
  * Issue #1053: settlement dates render with a UTC suffix and a local-time tooltip
+ * Issue #1037: deep link to wallet apps on mobile devices
  */
 import {
   render,
@@ -55,6 +56,30 @@ const basePayment = {
   expiryMinutes: 30,
 };
 
+const expectedStellarUri =
+  'web+stellar:pay?destination=GDESTINATIONADDRESS123&amount=100&memo=memo-123&memo_type=text';
+
+/**
+ * Stub `window.matchMedia` so the page's mobile detection resolves to the
+ * requested viewport. Returns a restore function.
+ */
+function mockViewport(isMobile: boolean): () => void {
+  const original = window.matchMedia;
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: isMobile,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+  return () => {
+    window.matchMedia = original;
+  };
+}
+
 describe('PayPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -83,10 +108,7 @@ describe('PayPage', () => {
     render(<PayPage params={{ paymentId: 'ref_1' }} />);
 
     const qr = await screen.findByTestId('qr-code');
-    expect(qr).toHaveAttribute(
-      'data-value',
-      'web+stellar:pay?destination=GDESTINATIONADDRESS123&amount=100&memo=memo-123&memo_type=text'
-    );
+    expect(qr).toHaveAttribute('data-value', expectedStellarUri);
   });
 
   it('encodeURIComponent-escapes special characters in the memo', async () => {
@@ -110,6 +132,53 @@ describe('PayPage', () => {
 
     await waitFor(() => expect(screen.getByText('$25.00')).toBeInTheDocument());
     expect(screen.queryByTestId('qr-code')).not.toBeInTheDocument();
+  });
+
+  it('renders a deep link anchor to wallet apps on a mobile viewport (#1037)', async () => {
+    const restore = mockViewport(true);
+    try {
+      mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
+      render(<PayPage params={{ paymentId: 'ref_1' }} />);
+
+      const link = await screen.findByRole('link', {
+        name: /open in wallet|pay with wallet|deep link/i,
+      });
+      expect(link).toBeInTheDocument();
+    } finally {
+      restore();
+    }
+  });
+
+  it('points the mobile deep link href at the payment stellarUri (#1037)', async () => {
+    const restore = mockViewport(true);
+    try {
+      mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
+      render(<PayPage params={{ paymentId: 'ref_1' }} />);
+
+      const link = await screen.findByRole('link', {
+        name: /open in wallet|pay with wallet|deep link/i,
+      });
+      expect(link).toHaveAttribute('href', expectedStellarUri);
+    } finally {
+      restore();
+    }
+  });
+
+  it('does not render the deep link anchor on a desktop viewport (#1037)', async () => {
+    const restore = mockViewport(false);
+    try {
+      mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
+      render(<PayPage params={{ paymentId: 'ref_1' }} />);
+
+      await screen.findByTestId('qr-code');
+      expect(
+        screen.queryByRole('link', {
+          name: /open in wallet|pay with wallet|deep link/i,
+        })
+      ).not.toBeInTheDocument();
+    } finally {
+      restore();
+    }
   });
 
   it('renders a Download QR button below the QR code (#545)', async () => {
@@ -248,5 +317,14 @@ describe('PayPage', () => {
     const dateEl = await screen.findByTestId('settlement-date');
     expect(dateEl.textContent).toMatch(/UTC$/);
     expect(dateEl).toHaveAttribute('title', expect.stringMatching(/^Your time: /));
+  });
+
+  it('has no axe-core accessibility violations (#817)', async () => {
+    mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
+    const { container } = render(<PayPage params={{ paymentId: 'ref_1' }} />);
+
+    await screen.findByTestId('qr-code');
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
   });
 });

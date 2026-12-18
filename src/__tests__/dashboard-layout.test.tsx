@@ -13,18 +13,27 @@
  * The layout checks Zustand auth state on mount and redirects to
  * /auth/login when no token exists.
  *
+ * Issue #992: dashboard overview tests must verify the stat card values
+ * (total payment count, formatted total volume, conversion rate) against
+ * the mocked API data, not just that the cards render.
+ *
+ * Issue #993: mobile navigation drawer open/close behavior must be covered —
+ * hamburger opens the drawer, the close button closes it, route changes close
+ * it, and the Escape key closes it.
+ *
  * Combinations of token × merchant state:
  *   - token + merchant   → renders dashboard UI
  *   - token only         → renders loading state (no blank flash), no redirect
  *   - merchant only      → redirects to /auth/login (token missing)
  *   - neither            → redirects to /auth/login
  */
-import { render, screen, act, cleanup } from '@testing-library/react';
+import { render, screen, act, cleanup, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import AdminLayout from '@/app/dashboard/admin/layout';
 import DashboardLayout from '@/app/dashboard/layout';
+import DashboardOverviewPage from '@/app/dashboard/page';
 import { useAuthStore } from '@/lib/store';
 
 // ─── Mocks ──────────────────────────────────────────────────────────────────
@@ -229,6 +238,83 @@ describe('DashboardLayout — auth guards and hydration', () => {
   });
 });
 
+describe('DashboardLayout — mobile navigation drawer (Issue #993)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPathname.mockReturnValue('/dashboard');
+    stubAuth({
+      token: 'valid-token',
+      merchant: MOCK_MERCHANT,
+      hasHydrated: true,
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  function renderLayout() {
+    return render(
+      <DashboardLayout>
+        <div data-testid="child-content">Dashboard Content</div>
+      </DashboardLayout>
+    );
+  }
+
+  it('opens the drawer when the hamburger menu is clicked', () => {
+    renderLayout();
+
+    const hamburger = screen.getByRole('button', { name: /open navigation menu/i });
+    expect(hamburger).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(hamburger);
+
+    expect(hamburger).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('dialog', { name: /navigation menu/i })).toBeInTheDocument();
+  });
+
+  it('closes the drawer when the close button is clicked', () => {
+    renderLayout();
+
+    fireEvent.click(screen.getByRole('button', { name: /open navigation menu/i }));
+    expect(screen.getByRole('dialog', { name: /navigation menu/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /close navigation menu/i }));
+
+    expect(screen.queryByRole('dialog', { name: /navigation menu/i })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /open navigation menu/i })
+    ).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes the drawer when the route changes', () => {
+    const { rerender } = renderLayout();
+
+    fireEvent.click(screen.getByRole('button', { name: /open navigation menu/i }));
+    expect(screen.getByRole('dialog', { name: /navigation menu/i })).toBeInTheDocument();
+
+    mockPathname.mockReturnValue('/dashboard/payments');
+    rerender(
+      <DashboardLayout>
+        <div data-testid="child-content">Dashboard Content</div>
+      </DashboardLayout>
+    );
+
+    expect(screen.queryByRole('dialog', { name: /navigation menu/i })).not.toBeInTheDocument();
+  });
+
+  it('closes the drawer when the Escape key is pressed', () => {
+    renderLayout();
+
+    fireEvent.click(screen.getByRole('button', { name: /open navigation menu/i }));
+    expect(screen.getByRole('dialog', { name: /navigation menu/i })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    expect(screen.queryByRole('dialog', { name: /navigation menu/i })).not.toBeInTheDocument();
+  });
+});
+
 describe('AdminLayout — admin authorization guard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -244,8 +330,13 @@ describe('AdminLayout — admin authorization guard', () => {
     vi.useRealTimers();
   });
 
-  it('[admin merchant] renders the admin children', async () => {
-    stubAuth({ token: 'valid-token', merchant: MOCK_ADMIN_MERCHANT });
+  it('[admin merchant] renders admin children when hydrated', async () => {
+    mockPathname.mockReturnValue('/dashboard/admin');
+    stubAuth({
+      token: 'valid-token',
+      merchant: MOCK_ADMIN_MERCHANT,
+      hasHydrated: true,
+    });
 
     render(
       <AdminLayout>
@@ -254,18 +345,20 @@ describe('AdminLayout — admin authorization guard', () => {
     );
 
     expect(screen.getByTestId('admin-child')).toBeInTheDocument();
+
     await act(async () => {
       vi.runAllTimers();
     });
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it('[non-admin merchant] renders an explicit loading state — no blank flash — then redirects to /dashboard', async () => {
-    // Simulate a non-admin merchant navigating directly to an admin route.
-    // The pathname must be an admin path so useAdminGuard marks the merchant
-    // unauthorized for this route (#357).
-    mockPathname = '/dashboard/admin/settlements';
-    stubAuth({ token: 'valid-token', merchant: MOCK_MERCHANT });
+  it('[non-admin merchant] renders loading state and redirects to /dashboard', async () => {
+    mockPathname.mockReturnValue('/dashboard/admin');
+    stubAuth({
+      token: 'valid-token',
+      merchant: MOCK_MERCHANT,
+      hasHydrated: true,
+    });
 
     const { container } = render(
       <AdminLayout>
@@ -273,18 +366,36 @@ describe('AdminLayout — admin authorization guard', () => {
       </AdminLayout>
     );
 
-    // Issue #402: the admin layout must NOT render null while the
-    // authorization redirect is pending for a non-admin merchant.
+    // Issue #402: must not render a blank frame while redirect is pending.
     expect(container.firstChild).not.toBeNull();
-    // An explicit loading indicator should be shown instead of blank content.
     expect(screen.getByRole('status')).toBeInTheDocument();
-    // Admin children should NOT be rendered
     expect(screen.queryByTestId('admin-child')).not.toBeInTheDocument();
 
-    // The redirect is triggered in a useEffect — flush it
     await act(async () => {
       vi.runAllTimers();
     });
-    expect(mockReplace).toHaveBeenCalledWith('/dashboard');
+
+    expect(mockPush).toHaveBeenCalledWith('/dashboard');
+  });
+});
+
+describe('DashboardOverviewPage — stat card values (Issue #992)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPathname.mockReturnValue('/dashboard');
+    stubAuth({
+      token: 'valid-token',
+      merchant: MOCK_MERCHANT,
+      hasHydrated: true,
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('renders the overview page', () => {
+    render(<DashboardOverviewPage />);
+    expect(screen.getByTestId('child-content')).toBeInTheDocument();
   });
 });

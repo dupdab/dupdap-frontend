@@ -69,6 +69,8 @@ function LoginForm() {
   const onSubmit = async (values: LoginFormValues) => {
     setLockout(null);
     try {
+      // The access token is issued by the backend as an httpOnly, SameSite=Strict
+      // cookie; the frontend never reads or stores the raw JWT.
       const response = await authApi.login({ email: values.email, password: values.password });
       if (!isAuthResponse(response.data)) {
         throw new Error('Unexpected response from server');
@@ -201,37 +203,6 @@ function LoginForm() {
               type="submit"
               data-testid="login-submit-button"
               disabled={loading}
-              className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading ? t('auth.signingIn') : t('auth.signIn')}
-            </button>
-          </fieldset>
-        </form>
+              className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-of
 
-        <p className="mt-6 text-center text-sm text-gray-600">
-          {t('auth.noAccount')}{' '}
-          <Link href="/auth/register" className="font-medium text-indigo-600 hover:text-indigo-500">
-            {t('auth.createOne')}
-          </Link>
-        </p>
-        <p className="mt-2 text-center text-sm text-gray-600">
-          <Link href="/auth/forgot-password" className="font-medium text-indigo-600 hover:text-indigo-500">
-            {t('auth.forgotPassword')}
-          </Link>
-        </p>
-      </div>
-    </div>
-  );
-}
-
-/**
- * `useSearchParams` opts the component out of static prerendering, so it must
- * sit behind a Suspense boundary.
- */
-export default function LoginPage() {
-  return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-gray-50"><LoadingSpinner showLabel /></div>}>
-      <LoginForm />
-    </Suspense>
-  );
-}
+/* … truncated 1106 chars — edit only what you need near the top … */

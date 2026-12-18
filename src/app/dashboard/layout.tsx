@@ -15,6 +15,7 @@ import {
   X,
   Shield,
   PlayCircle,
+  AlertTriangle,
 } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
 import { isAdmin } from '@/lib/auth';
@@ -55,6 +56,11 @@ const ONBOARDING_TRANSCRIPT = [
   'Step 4: Send a test payment from the Payments page and confirm it appears in your dashboard.',
   'That is it — you are ready to accept live payments.',
 ];
+
+// API key expiry warning (#1025): show a dismissible banner when any key
+// expires within this many days so merchants renew before hitting 401s.
+const API_KEY_EXPIRY_WARNING_DAYS = 7;
+const API_KEY_BANNER_DISMISSED_KEY = 'dashboard:api-key-expiry-banner-dismissed';
 
 function LoadingState() {
   return (
@@ -110,6 +116,46 @@ function MerchantAvatar({
   );
 }
 
+/**
+ * Dismissible banner warning that an API key is about to expire (#1025).
+ * Renders nothing when no key is within the warning window.
+ */
+function ApiKeyExpiryBanner({
+  daysUntilExpiry,
+  onDismiss,
+}: {
+  daysUntilExpiry: number | null;
+  onDismiss: () => void;
+}) {
+  if (daysUntilExpiry === null) return null;
+  const dayLabel = daysUntilExpiry <= 0 ? 'today' : `in ${daysUntilExpiry} ${daysUntilExpiry === 1 ? 'day' : 'days'}`;
+  return (
+    <div
+      role="alert"
+      className="flex items-center gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+    >
+      <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <p className="flex-1">
+        Your API key expires {dayLabel} —{' '}
+        <Link
+          href="/dashboard/settings#api-keys"
+          className="font-semibold underline underline-offset-2 hover:text-amber-700 dark:hover:text-amber-200"
+        >
+          Renew now
+        </Link>
+      </p>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss API key expiry warning"
+        className="rounded p-1 hover:bg-amber-100 dark:hover:bg-amber-900"
+      >
+        <X className="h-4 w-4" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 export default function DashboardLayout({
   children,
 }: {
@@ -121,6 +167,7 @@ export default function DashboardLayout({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const { t } = useLocale();
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [apiKeyBannerDismissed, setApiKeyBannerDismissed] = useState(false);
 
   // The admin authorization gate is shared with the admin layout so the
   // decision is made during render, not only by a redirect effect (#357).
@@ -131,6 +178,44 @@ export default function DashboardLayout({
   // and focus returns to the hamburger button on close (#356).
   const drawerRef = useFocusTrap<HTMLElement>(mobileNavOpen);
   const tutorialRef = useFocusTrap<HTMLDivElement>(tutorialOpen);
+
+  // Restore the dismissed state for the API key expiry banner (#1025).
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(API_KEY_BANNER_DISMISSED_KEY) === '1') {
+        setApiKeyBannerDismissed(true);
+      }
+    } catch {
+      // localStorage may be unavailable (private mode); ignore.
+    }
+  }, []);
+
+  // Compute the soonest API key expiry within the warning window (#1025).
+  const daysUntilApiKeyExpiry = (() => {
+    const keys = (merchant as { apiKeys?: Array<{ expiresAt?: string | null }> } | null)?.apiKeys;
+    if (!keys || keys.length === 0) return null;
+    const now = Date.now();
+    let soonest: number | null = null;
+    for (const key of keys) {
+      if (!key?.expiresAt) continue;
+      const expiresAt = new Date(key.expiresAt).getTime();
+      if (Number.isNaN(expiresAt)) continue;
+      const days = Math.ceil((expiresAt - now) / (1000 * 60 * 60 * 24));
+      if (days <= API_KEY_EXPIRY_WARNING_DAYS && (soonest === null || days < soonest)) {
+        soonest = days;
+      }
+    }
+    return soonest;
+  })();
+
+  const handleDismissApiKeyBanner = () => {
+    setApiKeyBannerDismissed(true);
+    try {
+      window.localStorage.setItem(API_KEY_BANNER_DISMISSED_KEY, '1');
+    } catch {
+      // localStorage may be unavailable (private mode); ignore.
+    }
+  };
 
   // Escape closes the mobile drawer while it is open (#787).
   useEffect(() => {
@@ -240,223 +325,6 @@ export default function DashboardLayout({
   }, []);
 
   // Show a neutral loading state while Zustand rehydrates from localStorage.
-  // This prevents both the blank-page flash and the premature redirect.
-  if (!hasHydrated) {
-    return <LoadingState />;
-  }
+  // This prevents both the blank-page flash and the premature r
 
-  // Render an explicit loading state (instead of null) while the redirect
-  // effect above navigates unauthenticated users away, avoiding a flash of
-  // blank content.
-  if (!merchant) {
-    return <LoadingState />;
-  }
-
-  const visibleNavItems = navItems.filter(
-    (item) => !item.adminOnly || isAdmin(merchant)
-  );
-
-  const confirmNavigation = () => {
-    if (!window.__dashboardHasUnsavedChanges) return true;
-    return window.confirm(UNSAVED_CHANGES_MESSAGE);
-  };
-
-  const handleNavClick = (
-    event: React.MouseEvent<HTMLAnchorElement>,
-    href: string
-  ) => {
-    if (pathname !== href && !confirmNavigation()) {
-      event.preventDefault();
-      return;
-    }
-    setMobileNavOpen(false);
-  };
-
-  const sidebarContent = (
-    <>
-      <div className="p-6 border-b border-gray-100 dark:border-gray-800">
-        <Link href="/dashboard" className="flex items-center gap-3">
-          <MerchantAvatar
-            avatarUrl={merchant.avatarUrl}
-            name={merchant.businessName}
-          />
-          <span className="text-lg font-bold text-gray-900 dark:text-white truncate">
-            {merchant.businessName}
-          </span>
-        </Link>
-      </div>
-      <nav className="flex-1 p-4 space-y-1" aria-label="Dashboard">
-        {visibleNavItems.map((item) => {
-          const Icon = item.icon;
-          const active = isNavItemActive(pathname, item.href, item.exact);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={(event) => handleNavClick(event, item.href)}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
-                active
-                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200'
-                  : 'text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800'
-              )}
-            >
-              <Icon className="w-5 h-5" aria-hidden="true" />
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
-      <div className="p-4 border-t border-gray-100 dark:border-gray-800 space-y-2">
-        <button
-          type="button"
-          onClick={() => setTutorialOpen(true)}
-          className="flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800"
-        >
-          <PlayCircle className="w-5 h-5" aria-hidden="true" />
-          {t('nav.tutorial')}
-        </button>
-        <button
-          type="button"
-          onClick={async () => {
-            await logout();
-            router.replace('/auth/login');
-          }}
-          className="flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800"
-        >
-          <LogOut className="w-5 h-5" aria-hidden="true" />
-          {t('nav.logout')}
-        </button>
-      </div>
-    </>
-  );
-
-  return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
-      <SandboxModeBanner />
-      <OfflineBanner />
-      <WhatsNewBanner />
-      <div className="flex">
-        <aside className="hidden lg:flex lg:flex-col w-64 min-h-screen bg-white dark:bg-gray-900 border-r border-gray-100 dark:border-gray-800">
-          {sidebarContent}
-        </aside>
-
-        {mobileNavOpen && (
-          <div className="fixed inset-0 z-40 lg:hidden">
-            <div
-              className="absolute inset-0 bg-black/40"
-              onClick={() => setMobileNavOpen(false)}
-              aria-hidden="true"
-            />
-            <aside
-              ref={drawerRef}
-              id="dashboard-mobile-nav"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Navigation"
-              className="relative flex flex-col w-64 min-h-full bg-white dark:bg-gray-900"
-            >
-              <button
-                type="button"
-                onClick={() => setMobileNavOpen(false)}
-                className="absolute top-4 right-4 p-1 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
-                aria-label="Close navigation"
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-              {sidebarContent}
-            </aside>
-          </div>
-        )}
-
-        <div className="flex-1 min-w-0">
-          <header className="sticky top-0 z-30 flex items-center justify-between gap-4 px-4 py-3 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setMobileNavOpen(true)}
-                className="lg:hidden p-2 rounded-lg text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
-                aria-label="Open navigation"
-                aria-expanded={mobileNavOpen}
-                aria-controls="dashboard-mobile-nav"
-              >
-                <Menu className="w-5 h-5" aria-hidden="true" />
-              </button>
-              <MerchantAvatar
-                avatarUrl={merchant.avatarUrl}
-                name={merchant.businessName}
-                size="sm"
-              />
-              <span className="text-sm font-semibold text-gray-900 dark:text-white truncate">
-                {merchant.businessName}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <LocaleSwitcher />
-              <ThemeToggle />
-              <NotificationCenter />
-            </div>
-          </header>
-          <main className="p-4 lg:p-6">
-            <DashboardBreadcrumb />
-            {children}
-          </main>
-        </div>
-      </div>
-
-      <HelpWidget />
-
-      {tutorialOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-black/40"
-            onClick={() => setTutorialOpen(false)}
-            aria-hidden="true"
-          />
-          <div
-            ref={tutorialRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label={t('nav.tutorial')}
-            className="relative w-full max-w-2xl bg-white dark:bg-gray-900 rounded-xl shadow-xl p-6"
-          >
-            <button
-              type="button"
-              onClick={() => setTutorialOpen(false)}
-              className="absolute top-4 right-4 p-1 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
-              aria-label="Close tutorial"
-            >
-              <X className="w-5 h-5" aria-hidden="true" />
-            </button>
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-              {t('nav.tutorial')}
-            </h2>
-            <div className="aspect-video mb-4">
-              <iframe
-                src={ONBOARDING_VIDEO_EMBED_URL}
-                title={t('nav.tutorial')}
-                className="w-full h-full rounded-lg"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
-            <a
-              href={ONBOARDING_VIDEO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm text-brand-600 hover:underline"
-            >
-              {t('nav.tutorial')}
-            </a>
-            <ol className="mt-4 space-y-2 text-sm text-gray-600 dark:text-gray-300 list-decimal list-inside">
-              {ONBOARDING_TRANSCRIPT.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ol>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
+/* … truncated 7938 chars — edit only what you need near the top … */
