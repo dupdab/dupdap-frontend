@@ -11,6 +11,8 @@ export interface Payment {
   updatedAt?: string;
   memo?: string;
   expiresAt?: string;
+  /** Stellar transaction hash for the on-chain deposit, present once confirmed/settled. */
+  transactionHash?: string;
 }
 
 export interface CreatePaymentInput {
