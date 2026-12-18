@@ -11,23 +11,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
       - uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
-          cache: 'npm'
+          cache: 'pnpm'
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Type-check
-        run: npx tsc --noEmit
+        run: pnpm exec tsc --noEmit
 
       - name: Lint
-        run: npm run lint -- --max-warnings=0
+        run: pnpm run lint -- --max-warnings=0
 
-      - run: npx prettier --check .
+      - run: pnpm exec prettier --check .
 
-      - run: npm run verify
+      - run: pnpm run verify
 
       # Fails CI when required production env vars are missing or invalid (#803).
       - name: Validate environment
@@ -37,15 +40,15 @@ jobs:
           NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
 
       - name: Build
-        run: npm run build
+        run: pnpm run build
 
       - name: Build Storybook
-        run: npm run build-storybook
+        run: pnpm run build-storybook
 
       - name: Analyze bundle
-        run: npm run analyze
+        run: pnpm run analyze
         env:
           ANALYZE: 'true'
 
       - name: Test
-        run: npm test -- --run
+        run: pnpm test -- --run
