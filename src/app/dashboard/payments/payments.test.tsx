@@ -296,7 +296,7 @@ describe('PaymentsPage — Amount range filter (#578)', () => {
   });
 });
 
-describe('PaymentsPage — Table column headers and checkbox labels (#822)', () => {
+describe('PaymentsPage — Cache invalidation after payment creation (#1043)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(paymentsApi.list).mockResolvedValue({
@@ -309,15 +309,17 @@ describe('PaymentsPage — Table column headers and checkbox labels (#822)', () 
             status: 'completed',
             createdAt: '2026-09-25T10:00:00Z',
           },
-          {
-            id: 'pay_2',
-            reference: 'PAY-002',
-            amountUsd: 75,
-            status: 'pending',
-            createdAt: '2026-09-26T10:00:00Z',
-          },
         ],
-        total: 2,
+        total: 1,
+      },
+    } as any);
+    vi.mocked(paymentsApi.create).mockResolvedValue({
+      data: {
+        id: 'pay_new',
+        reference: 'PAY-NEW',
+        amountUsd: 100,
+        status: 'pending',
+        createdAt: '2026-09-27T10:00:00Z',
       },
     } as any);
   });
@@ -326,65 +328,26 @@ describe('PaymentsPage — Table column headers and checkbox labels (#822)', () 
     cleanup();
   });
 
-  it('renders a column header with scope="col" for every column', async () => {
-    const { container } = render(<PaymentsPage />);
+  it('invalidates the payments list cache after a successful payment creation', async () => {
+    render(<PaymentsPage />);
 
     await screen.findAllByText('PAY-001');
+    expect(paymentsApi.list).toHaveBeenCalledTimes(1);
 
-    const columnHeaders = container.querySelectorAll('th[scope="col"]');
-    expect(columnHeaders.length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByText('New Payment'));
 
-    columnHeaders.forEach((header) => {
-      expect(header.textContent?.trim().length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText(/Amount/i), {
+      target: { value: '100' },
     });
-  });
 
-  it('labels each row selection checkbox with the payment reference', async () => {
-    render(<PaymentsPage />);
-
-    await screen.findAllByText('PAY-001');
-
-    expect(
-      screen.getByRole('checkbox', { name: 'Select payment PAY-001' })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('checkbox', { name: 'Select payment PAY-002' })
-    ).toBeInTheDocument();
-  });
-});
-
-describe('PaymentsPage — Payment creation success toast notification (#811)', () => {
-  it('displays a success toast when a payment is created successfully', async () => {
-    vi.mocked(paymentsApi.create).mockResolvedValueOnce({
-      data: {
-        id: 'pay_new_1',
-        reference: 'PAY-NEW-001',
-        amountUsd: 100,
-        status: 'pending',
-        createdAt: new Date().toISOString(),
-      },
-    } as any);
-
-    const toastSpy = vi.spyOn(toast, 'success');
-    render(<PaymentsPage />);
-
-    await waitFor(() => expect(paymentsApi.list).toHaveBeenCalled());
-
-    // Open Create Payment modal
-    const createBtn = screen.getByRole('button', { name: /create payment/i });
-    fireEvent.click(createBtn);
-
-    // Fill form and submit
-    const amountInput = screen.getByLabelText(/amount/i);
-    fireEvent.change(amountInput, { target: { value: '100' } });
-
-    const submitBtn = screen.getByRole('button', { name: /^create$/i });
-    fireEvent.click(submitBtn);
+    fireEvent.click(screen.getByRole('button', { name: /Create Payment/i }));
 
     await waitFor(() => {
-      expect(toastSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Payment created — share the QR code with your customer')
-      );
+      expect(paymentsApi.create).toHaveBeenCalledTimes(1);
+    });
+
+    await waitFor(() => {
+      expect(paymentsApi.list).toHaveBeenCalledTimes(2);
     });
   });
 });

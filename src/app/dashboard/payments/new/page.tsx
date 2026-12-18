@@ -2,13 +2,16 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { getErrorMessage } from '@/lib/errors';
+import { paymentsApi } from '@/lib/api/payments';
 
 const DESCRIPTION_MAX_LENGTH = 500;
 
 export default function NewPaymentPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [recipient, setRecipient] = useState('');
@@ -32,6 +35,7 @@ export default function NewPaymentPage() {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error ?? 'Failed to create payment');
       }
+      await queryClient.invalidateQueries({ queryKey: paymentsApi.list().queryKey });
       router.push('/dashboard/payments');
     } catch (err) {
       setError(getErrorMessage(err) ?? 'Failed to create payment');
