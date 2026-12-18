@@ -57,6 +57,47 @@ const ONBOARDING_TRANSCRIPT = [
   'That is it — you are ready to accept live payments.',
 ];
 
+/**
+ * Convert an ISO 3166-1 alpha-2 country code into its Unicode regional
+ * indicator flag emoji (e.g. NG -> 🇳🇬) (#1030). Returns null when the code
+ * is missing or malformed so callers can fall back to the raw code.
+ */
+function countryCodeToFlag(countryCode?: string | null): string | null {
+  const code = countryCode?.trim().toUpperCase();
+  if (!code || !/^[A-Z]{2}$/.test(code)) return null;
+  const base = 0x1f1e6;
+  return String.fromCodePoint(
+    base + (code.charCodeAt(0) - 65),
+    base + (code.charCodeAt(1) - 65)
+  );
+}
+
+/**
+ * Renders a country flag emoji next to the country name, falling back to the
+ * raw country code when the emoji cannot be generated (#1030).
+ */
+function CountryFlag({
+  countryCode,
+  countryName,
+}: {
+  countryCode?: string | null;
+  countryName?: string | null;
+}) {
+  const code = countryCode?.trim().toUpperCase();
+  if (!code) return null;
+  const flag = countryCodeToFlag(code);
+  return (
+    <span className="inline-flex items-center gap-1">
+      {flag ? (
+        <span aria-hidden="true">{flag}</span>
+      ) : (
+        <span className="text-xs font-medium">{code}</span>
+      )}
+      {countryName ? <span>{countryName}</span> : null}
+    </span>
+  );
+}
+
 function LoadingState() {
   return (
     <div

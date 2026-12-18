@@ -2,24 +2,46 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { getErrorMessage } from '@/lib/errors';
+import { paymentsApi } from '@/lib/api/payments';
 
 const DESCRIPTION_MAX_LENGTH = 500;
+const PAYMENT_LINK_BASE = 'https://app.dupdub.xyz/pay';
+const AMOUNT_MAX = 1_000_000;
 
 export default function NewPaymentPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [recipient, setRecipient] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+const PAYMENT_LINK_BASE = 'https://app.dupdub.xyz/pay';
+const AMOUNT_MAX = 1_000_000;
 
   const descriptionTooLong = description.length > DESCRIPTION_MAX_LENGTH;
+  const paymentLink = createdPaymentId
+    ? `${PAYMENT_LINK_BASE}/${createdPaymentId}`
+    : null;
+
+  const parsedAmount = amount.trim() === '' ? NaN : Number(amount);
+  const amountError =
+    amount.trim() === ''
+      ? null
+      : Number.isNaN(parsedAmount)
+        ? 'Enter a valid amount'
+        : parsedAmount <= 0
+          ? 'Amount must be greater than 0'
+          : parsedAmount > AMOUNT_MAX
+            ? 'Amount cannot exceed 1,000,000.00'
+            : null;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (descriptionTooLong) return;
+    if (descriptionTooLong || amountError) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -32,12 +54,70 @@ export default function NewPaymentPage() {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error ?? 'Failed to create payment');
       }
-      router.push('/dashboard/payments');
+      const data = await res.json().catch(() => ({}));
+      await queryClient.invalidateQueries({ queryKey: paymentsApi.list().queryKey });
+      if (data?.id) {
+        setCreatedPaymentId(String(data.id));
+      } else {
+        router.push('/dashboard/payments');
+      }
     } catch (err) {
       setError(getErrorMessage(err) ?? 'Failed to create payment');
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function handleCopyLink() {
+    if (!paymentLink) return;
+    try {
+      await navigator.clipboard.writeText(paymentLink);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError('Failed to copy payment link');
+    }
+  }
+
+  if (paymentLink) {
+    const mailtoHref = `mailto:?subject=${encodeURIComponent(
+      'Payment link'
+    )}&body=${encodeURIComponent(`You can pay here: ${paymentLink}`)}`;
+
+    return (
+      <div className="mx-auto max-w-lg p-6">
+        <h1 className="mb-6 text-2xl font-semibold">Payment Created</h1>
+        <p className="mb-4 text-sm text-gray-600">
+          Share this link with your customer to collect payment.
+        </p>
+        <div className="mb-4 break-all rounded border bg-gray-50 px-3 py-2 text-sm">
+          {paymentLink}
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={handleCopyLink}
+            className="rounded bg-blue-600 px-4 py-2 text-white"
+          >
+            {copied ? 'Copied!' : 'Copy payment link'}
+          </button>
+          <a
+            href={mailtoHref}
+            className="rounded border px-4 py-2 text-sm font-medium"
+          >
+            Share via email
+          </a>
+          <button
+            type="button"
+            onClick={() => router.push('/dashboard/payments')}
+            className="rounded border px-4 py-2 text-sm font-medium"
+          >
+            Back to payments
+          </button>
+        </div>
+        {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+      </div>
+    );
   }
 
   return (
@@ -71,6 +151,9 @@ export default function NewPaymentPage() {
             className="w-full rounded border px-3 py-2"
             required
           />
+          {amountError && (
+            <p className="mt-1 text-sm text-red-600">{amountError}</p>
+          )}
         </div>
 
         <div>
@@ -96,14 +179,58 @@ export default function NewPaymentPage() {
 
         {error && <p className="text-sm text-red-600">{error}</p>}
 
-        <button
-          type="submit"
-          disabled={submitting || descriptionTooLong}
-          className="rounded bg-blue-600 px-4 py-2 text-white disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {submitting ? 'Creating…' : 'Create Payment'}
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setPreviewOpen(true)}
+            className="rounded border px-4 py-2"
+          >
+            Preview
+          </button>
+          <button
+            type="submit"
+            disabled={submitting || descriptionTooLong || !!amountError}
+            className="rounded bg-blue-600 px-4 py-2 text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {submitting ? 'Creating…' : 'Create Payment'}
+          </button>
+        </div>
       </form>
+
+      {previewOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Payment preview"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <div className="w-full max-w-sm rounded-lg bg-white p-6 shadow-lg">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-semibold">Payment Preview</h2>
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(false)}
+                aria-label="Close preview"
+                className="text-gray-500 hover:text-gray-700"
+              >
+                ×
+              </button>
+            </div>
+            <div className="space-y-3 text-center">
+              <p className="text-sm text-gray-500">Pay {recipient || 'merchant'}</p>
+              <p className="text-3xl font-bold">
+                {amount ? `$${amount}` : '$0.00'}
+              </p>
+              {description && (
+                <p className="text-sm text-gray-600">{description}</p>
+              )}
+              <div className="mx-auto flex h-40 w-40 items-center justify-center rounded border bg-gray-100 text-xs text-gray-500">
+                QR Code
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

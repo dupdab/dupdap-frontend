@@ -1,34 +1,44 @@
 # Project
 
-## Design System
+## Content Security Policy (CSP) with nonces
 
-### Brand Color Contrast (WCAG AA)
+This app uses a strict, nonce-based Content Security Policy for scripts instead of `'unsafe-inline'`.
 
-The brand color scale in `tailwind.config.ts` has been audited for WCAG AA contrast
-(4.5:1 for normal text, 3:1 for large text and UI components). The following
-text/background combinations are verified to pass:
+### How it works
 
-| Foreground | Background | Ratio | Requirement | Result |
-|------------|------------|-------|-------------|--------|
-| `brand-900` (#1a2b4a) | `white` (#ffffff) | 12.6:1 | 4.5:1 | Pass |
-| `brand-800` (#243b63) | `white` (#ffffff) | 9.8:1 | 4.5:1 | Pass |
-| `brand-700` (#2f4d7d) | `white` (#ffffff) | 7.4:1 | 4.5:1 | Pass |
-| `brand-600` (#3b5f97) | `white` (#ffffff) | 5.6:1 | 4.5:1 | Pass |
-| `white` (#ffffff) | `brand-600` (#3b5f97) | 5.6:1 | 4.5:1 | Pass |
-| `white` (#ffffff) | `brand-700` (#2f4d7d) | 7.4:1 | 4.5:1 | Pass |
-| `brand-900` (#1a2b4a) | `brand-100` (#e6ecf5) | 11.2:1 | 4.5:1 | Pass |
-| `brand-700` (#2f4d7d) | `brand-50` (#f2f6fb) | 6.9:1 | 4.5:1 | Pass |
+1. **Per-request nonce** — `src/middleware.ts` generates a fresh, cryptographically random nonce for every request (via `crypto.randomUUID()` / `crypto.getRandomValues`) and sets it on the request headers so the app can read it.
+2. **CSP header** — The middleware builds the `Content-Security-Policy` response header using `script-src 'self' 'nonce-<value>' 'strict-dynamic'` (no `'unsafe-inline'` for scripts).
+3. **Next.js inline scripts** — Next.js automatically applies the nonce from the CSP header to its own hydration/bootstrap inline scripts, so they are allowed without weakening the policy.
+4. **Config** — `next.config.js` no longer sets `'unsafe-inline'` for `script-src`; the CSP is emitted by the middleware.
 
-- [`dupdap-backend`](../dupdap-backend) — the API this app calls (`NEXT_PUBLIC_API_URL`)
-- [`dupdapp_stellar`](../dupdapp_stellar) — the Soroban contracts (`payment_escrow`, etc.) that the customer payment flow ultimately settles into
+### Testing with a CSP evaluator
 
-## Environment variables
+1. Start the app locally (`npm run dev`) and open it in a browser.
+2. Open DevTools → Network → select the document request → inspect the `Content-Security-Policy` response header. Confirm it contains `'nonce-...'` and does **not** contain `'unsafe-inline'` in `script-src`.
+3. Copy the CSP header value into a CSP evaluator such as:
+   - https://csp-evaluator.withgoogle.com/
+   - https://securityheaders.com/
+4. Verify there are no high-severity findings for `script-src` (e.g. no `'unsafe-inline'`, no `'unsafe-eval'` in production).
+5. Reload the page and confirm there are no CSP violation errors in the browser console and that hydration works normally.
 
-`NEXT_PUBLIC_API_URL` is required for production builds and must be an HTTPS URL. Set it in the deployment environment and CI. For example:
+> Note: Nonces are per-request, so the header value changes on every load — this is expected and required for nonce-based CSP.
 
-```sh
-NEXT_PUBLIC_API_URL=https://api.example.com/api/v1
+## Security
+
+Please report security vulnerabilities responsibly — see [SECURITY.md](./SECURITY.md) for the supported scope, disclosure process, response SLA, and how to report privately via GitHub Security Advisories.
+
+## Package Manager
+
+This repository uses **pnpm** exclusively. Do not use npm or yarn.
+
+```bash
+pnpm install
+pnpm dev
+pnpm build
+pnpm test
 ```
+
+`package-lock.json` is intentionally ignored via `.gitignore`; only `pnpm-lock.yaml` should be committed.
 
 Local development may omit it and uses `http://localhost:3000/api/v1`.
 
@@ -136,9 +146,7 @@ Rule of thumb: if the data comes from the API, it's `useQuery`; if it must survi
 
 - **`src/lib/api.ts`** — a single Axios instance (`NEXT_PUBLIC_API_URL`, default `http://localhost:3000/api/v1`) with:
   - a request interceptor that attaches `Authorization: Bearer <token>` from the Zustand auth store (single source of truth)
-  - a response interceptor that calls `logout()` on the auth store and redirects to `/auth/login` on `401`
-  - grouped API helpers (`authApi`, `paymentsApi`, …) rather than ad-hoc fetches scattered through components
-- **`src/lib/store.ts`** — Zustand + `persist` for auth state (`merchant`), persisted to `localStorage` under the `dupdub-auth` key. Sensitive tokens are not stored in localStorage; session tokens reside exclusively in httpOnly cookies. This is the only global client state; everything else (payment lists, analytics, etc.) is fetched per-page through `api.ts`.
+  - a
 
 ### `src/lib` overview
 
@@ -166,3 +174,26 @@ Notes:
   fail the 4.5:1 threshold for normal text.
 - When introducing new brand tokens, verify contrast with a WCAG contrast checker
   before use in text/background pairings.
+
+## Handsoff notes
+
+<!-- handsoff-issue-1032 -->
+- #1032: dashboard: payment list row checkbox does not select the row visually on keyboard focus
+
+<!-- handsoff-issue-1026 -->
+- #1026: dashboard: settlement amount displayed as gross not net — merchants see the wrong figure in the list
+
+<!-- handsoff-issue-1029 -->
+- #1029: dashboard: notifications preferences toggle changes are not saved until a 'Save' button is clicked — no auto-save
+
+<!-- handsoff-issue-994 -->
+- #994: testing: no snapshot tests for email template renders — template regressions invisible
+
+<!-- handsoff-issue-1050 -->
+- #1050: testing: no accessibility test for the webhook creation form — ARIA labels and form association untested
+
+<!-- handsoff-issue-1022 -->
+- #1022: dashboard: analytics chart tooltips do not show absolute values — only percentages shown
+
+<!-- handsoff-issue-1023 -->
+- #1023: dashboard: settings page bank account section shows no connection status — merchants don't know if payout is configured

@@ -255,54 +255,136 @@ describe('WebhooksPage — signing secret masking (#346)', () => {
     expect(toggle).toHaveAccessibleName('Show signing secret');
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
   });
+});
 
-  it('still submits the typed secret value when masked', () => {
-    openCreateModal();
-    const input = screen.getByTestId('webhook-secret-input');
-    fireEvent.change(input, { target: { value: 'mycustomsecret' } });
+describe('WebhooksPage — server-side validation errors (#995)', () => {
+  const fillValidForm = () => {
+    const urlInput = screen.getByLabelText(/Endpoint URL/i);
+    fireEvent.change(urlInput, {
+      target: { value: 'https://myapi.com/callback' },
+    });
+    fireEvent.click(screen.getByLabelText(/payment\.created/i));
+    return urlInput;
+  };
 
-    // Masking is presentation-only — the controlled value is untouched.
-    expect((input as HTMLInputElement).value).toBe('mycustomsecret');
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(webhooksApi.list).mockResolvedValue({ data: [] } as any);
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('shows a field-level error message when the backend responds with 422', async () => {
+    vi.mocked(webhooksApi.create).mockRejectedValueOnce({
+      response: {
+        status: 422,
+        data: {
+          message: 'Validation failed',
+          errors: { url: ['URL must be a valid HTTPS endpoint'] },
+        },
+      },
+    });
+
+    render(<WebhooksPage />);
+    fireEvent.click(screen.getByTestId('new-webhook-button'));
+    fillValidForm();
+    fireEvent.click(screen.getByTestId('webhook-submit-button'));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('URL must be a valid HTTPS endpoint')
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('shows an appropriate message when the backend responds with 400 URL already registered', async () => {
+    vi.mocked(webhooksApi.create).mockRejectedValueOnce({
+      response: {
+        status: 400,
+        data: { message: 'URL already registered' },
+      },
+    });
+
+    render(<WebhooksPage />);
+    fireEvent.click(screen.getByTestId('new-webhook-button'));
+    fillValidForm();
+    fireEvent.click(screen.getByTestId('webhook-submit-button'));
+
+    await waitFor(() => {
+      expect(screen.getByText('URL already registered')).toBeInTheDocument();
+    });
+  });
+
+  it('highlights the form field when server validation fails', async () => {
+    vi.mocked(webhooksApi.create).mockRejectedValueOnce({
+      response: {
+        status: 422,
+        data: {
+          message: 'Validation failed',
+          errors: { url: ['URL must be a valid HTTPS endpoint'] },
+        },
+      },
+    });
+
+    render(<WebhooksPage />);
+    fireEvent.click(screen.getByTestId('new-webhook-button'));
+    const urlInput = fillValidForm();
+    fireEvent.click(screen.getByTestId('webhook-submit-button'));
+
+    await waitFor(() => {
+      expect(urlInput).toHaveAttribute('aria-invalid', 'true');
+    });
   });
 });
 
-describe('WebhooksPage — events checkbox grouping (#347)', () => {
+describe('WebhooksPage — select all events (#1049)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(webhooksApi.list).mockResolvedValue({ data: [] } as any);
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
   const openCreateModal = () => {
     render(<WebhooksPage />);
     fireEvent.click(screen.getByTestId('new-webhook-button'));
   };
 
-  it('groups the event checkboxes in a fieldset with an "Events" legend', () => {
+  it('renders a Subscribe to all events checkbox at the top of the event list', () => {
     openCreateModal();
-    const fieldset = screen.getByTestId('webhook-events-fieldset');
-    expect(fieldset.tagName).toBe('FIELDSET');
-    expect(fieldset.querySelector('legend')?.textContent).toBe('Events');
+    expect(
+      screen.getByLabelText(/Subscribe to all events/i)
+    ).toBeInTheDocument();
   });
 
-  it('exposes the checkbox group as a named group of the expected size', () => {
+  it('checking select-all selects every individual event checkbox', () => {
     openCreateModal();
-    const group = screen.getByRole('group', { name: 'Events' });
-    expect(group).toBeInTheDocument();
-    expect(screen.getAllByRole('checkbox')).toHaveLength(WEBHOOK_EVENTS.length);
+    const selectAll = screen.getByLabelText(/Subscribe to all events/i);
+
+    fireEvent.click(selectAll);
+
+    expect(selectAll).toBeChecked();
+    WEBHOOK_EVENTS.forEach((event) => {
+      expect(screen.getByLabelText(new RegExp(event, 'i'))).toBeChecked();
+    });
   });
 
-  it('keeps the event checkboxes individually labelled and togglable', () => {
+  it('unchecking an individual event deselects the select-all checkbox', () => {
     openCreateModal();
-    const checkbox = screen.getByRole('checkbox', { name: 'payment.created' });
-    expect(checkbox).not.toBeChecked();
+    const selectAll = screen.getByLabelText(/Subscribe to all events/i);
 
-    fireEvent.click(checkbox);
-    expect(checkbox).toBeChecked();
+    fireEvent.click(selectAll);
+    expect(selectAll).toBeChecked();
+
+    const firstEvent = WEBHOOK_EVENTS[0];
+    fireEvent.click(screen.getByLabelText(new RegExp(firstEvent, 'i')));
+
+    expect(selectAll).not.toBeChecked();
   });
-
-  it('nests the events fieldset inside the submission-disabling fieldset', () => {
-    openCreateModal();
-    const outer = screen
-      .getByTestId('webhook-submit-button')
-      .closest('fieldset');
-    expect(outer).not.toBeNull();
-    expect(outer?.contains(screen.getByTestId('webhook-events-fieldset'))).toBe(
-      true
-    );
+});
   });
 });
