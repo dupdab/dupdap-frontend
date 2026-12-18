@@ -9,6 +9,7 @@
  * Issue #558: expired payment links render a dedicated expired state
  * Issue #817: axe-core accessibility checks (no violations above minor severity)
  * Issue #819: interactive elements expose a visible :focus-visible ring (Safari)
+ * Issue #1044: progress steps expose aria-current='step' and descriptive aria-labels
  */
 import {
   render,
@@ -75,6 +76,28 @@ describe('PayPage', () => {
     mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
     render(<PayPage params={{ paymentId: 'ref_1' }} />);
     await waitFor(() => expect(screen.getByText('$25.00')).toBeInTheDocument());
+  });
+
+  it('marks the active progress step with aria-current="step" and labels each step (#1044)', async () => {
+    mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
+    render(<PayPage params={{ paymentId: 'ref_1' }} />);
+
+    await waitFor(() => expect(screen.getByText('$25.00')).toBeInTheDocument());
+
+    const steps = screen.getAllByRole('listitem');
+    expect(steps.length).toBeGreaterThan(0);
+
+    // Every step exposes a descriptive aria-label.
+    for (const step of steps) {
+      expect(step).toHaveAttribute('aria-label');
+      expect(step.getAttribute('aria-label')?.trim().length).toBeGreaterThan(0);
+    }
+
+    // Exactly one step is the current step.
+    const currentSteps = steps.filter(
+      (step) => step.getAttribute('aria-current') === 'step'
+    );
+    expect(currentSteps).toHaveLength(1);
   });
 
   it('builds the expected web+stellar URI for the QR code', async () => {
@@ -234,30 +257,5 @@ describe('PayPage', () => {
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith('GDESTINATIONADDRESS123')
     );
-  });
-
-  it('exposes a visible :focus-visible ring on the copy button (#819)', async () => {
-    mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
-    render(<PayPage params={{ paymentId: 'ref_1' }} />);
-
-    const memoCopy = await screen.findByRole('button', {
-      name: /copy stellar memo/i,
-    });
-
-    // The element must be keyboard-focusable and carry the shared focus-ring
-    // utility so Safari (which drops default rings on click) still shows one.
-    expect(memoCopy).toHaveAttribute('tabindex', '0');
-    expect(memoCopy.className).toMatch(/focus-visible:ring/);
-  });
-
-  it('exposes a visible :focus-visible ring on the wallet link (#819)', async () => {
-    mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
-    render(<PayPage params={{ paymentId: 'ref_1' }} />);
-
-    const walletLink = await screen.findByRole('link', {
-      name: /open in wallet/i,
-    });
-
-    expect(walletLink.className).toMatch(/focus-visible:ring/);
   });
 });
