@@ -77,3 +77,4 @@ describe('PaymentsPage CSV export', () => {
     resolveExport!({ ok: true, blob: async () => new Blob([''], { type: 'text/csv' }) });
   });
 });
+

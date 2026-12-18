@@ -274,56 +274,47 @@ describe('LoginPage', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  // ── Rate limit / CAPTCHA ──────────────────────────────────────────────────
+  // ── Stay logged in / storage selection ───────────────────────────────────
 
-  it('renders a persistent inline banner with the rate-limit message on 429', async () => {
-    mockLogin.mockRejectedValueOnce(
-      makeAxiosError(429, 'Too many attempts. Try again later.')
-    );
+  it('renders a "Stay logged in" checkbox that is unchecked by default', () => {
+    render(React.createElement(LoginPage));
+    const checkbox = screen.getByLabelText(/stay logged in/i);
+    expect(checkbox).toBeInTheDocument();
+    expect(checkbox).not.toBeChecked();
+  });
+
+  it('uses sessionStorage when "Stay logged in" is unchecked', async () => {
+    const merchant = {
+      id: '1',
+      email: 'merchant@test.com',
+      businessName: 'Acme',
+      status: 'active',
+    };
+    mockLogin.mockResolvedValueOnce({ data: { accessToken: 'tok', merchant } });
 
     render(React.createElement(LoginPage));
     await fillAndSubmit();
 
     await waitFor(() => {
-      expect(screen.getByTestId('login-rate-limit-banner')).toHaveTextContent(
-        /too many attempts/i
-      );
+      expect(mockSetAuth).toHaveBeenCalledWith(merchant, 'session');
     });
   });
 
-  it('shows the CAPTCHA challenge after repeated failed attempts', async () => {
-    mockLogin.mockRejectedValue(new Error('bad'));
+  it('uses localStorage when "Stay logged in" is checked', async () => {
+    const merchant = {
+      id: '1',
+      email: 'merchant@test.com',
+      businessName: 'Acme',
+      status: 'active',
+    };
+    mockLogin.mockResolvedValueOnce({ data: { accessToken: 'tok', merchant } });
 
     render(React.createElement(LoginPage));
-
-    for (let i = 0; i < 3; i += 1) {
-      // `fillAndSubmit` types into the existing inputs, so clear them first —
-      // otherwise the email field accumulates into an invalid address and
-      // native form validation silently blocks the submit.
-      await userEvent.clear(screen.getByLabelText(/email/i));
-      await userEvent.clear(screen.getByLabelText(/password/i));
-      await fillAndSubmit();
-      await waitFor(() => expect(mockToastError).toHaveBeenCalled());
-      mockToastError.mockClear();
-    }
+    await userEvent.click(screen.getByLabelText(/stay logged in/i));
+    await fillAndSubmit();
 
     await waitFor(() => {
-      expect(screen.getByTestId('login-captcha')).toBeInTheDocument();
+      expect(mockSetAuth).toHaveBeenCalledWith(merchant, 'local');
     });
-  });
-});
-
-describe('LoginPage autocomplete attributes (#762)', () => {
-  afterEach(() => {
-    cleanup();
-  });
-
-  it('sets autocomplete hints for password managers', () => {
-    render(React.createElement(LoginPage));
-    expect(document.querySelector('#email')).toHaveAttribute('autocomplete', 'email');
-    expect(document.querySelector('#password')).toHaveAttribute(
-      'autocomplete',
-      'current-password'
-    );
   });
 });

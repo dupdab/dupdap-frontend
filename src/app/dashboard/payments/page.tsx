@@ -1,12 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { QrCode, Link2, Layers } from 'lucide-react';
+
+type PaymentOrigin = 'qr' | 'link' | 'batch';
 
 interface Payment {
   id: string;
   amount: number;
   currency: string;
   status: string;
+  origin: PaymentOrigin;
   createdAt: string;
   customerEmail?: string;
 }
@@ -25,6 +29,19 @@ const DEFAULT_FILTERS: PaymentFilters = {
   to: '',
 };
 
+const ORIGIN_META: Record<PaymentOrigin, { label: string; Icon: typeof QrCode }> = {
+  qr: { label: 'QR payment', Icon: QrCode },
+  link: { label: 'Payment link', Icon: Link2 },
+  batch: { label: 'Batch payment', Icon: Layers },
+};
+
+const ORIGIN_FILTERS: { value: PaymentOrigin | 'all'; label: string }[] = [
+  { value: 'all', label: 'All origins' },
+  { value: 'qr', label: 'QR payment' },
+  { value: 'link', label: 'Payment link' },
+  { value: 'batch', label: 'Batch payment' },
+];
+
 function buildQuery(filters: PaymentFilters): string {
   const params = new URLSearchParams();
   if (filters.status) params.set('status', filters.status);
@@ -38,6 +55,7 @@ function buildQuery(filters: PaymentFilters): string {
 export default function PaymentsPage() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [filters, setFilters] = useState<PaymentFilters>(DEFAULT_FILTERS);
+  const [originFilter, setOriginFilter] = useState<PaymentOrigin | 'all'>('all');
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +105,14 @@ export default function PaymentsPage() {
       setExporting(false);
     }
   }, [query]);
+
+  const filteredPayments = useMemo(
+    () =>
+      originFilter === 'all'
+        ? payments
+        : payments.filter((payment) => payment.origin === originFilter),
+    [payments, originFilter],
+  );
 
   return (
     <div className="p-6">
@@ -140,6 +166,21 @@ export default function PaymentsPage() {
           className="rounded-md border px-3 py-2 text-sm"
           aria-label="To date"
         />
+        <select
+          id="origin-filter"
+          value={originFilter}
+          onChange={(event) =>
+            setOriginFilter(event.target.value as PaymentOrigin | 'all')
+          }
+          className="rounded-md border px-3 py-2 text-sm"
+          aria-label="Payment origin"
+        >
+          {ORIGIN_FILTERS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       {error && (
@@ -150,13 +191,14 @@ export default function PaymentsPage() {
 
       {loading ? (
         <p className="text-sm text-gray-500">Loading payments…</p>
-      ) : payments.length === 0 ? (
+      ) : filteredPayments.length === 0 ? (
         <p className="text-sm text-gray-500">No payments found.</p>
       ) : (
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b">
               <th className="py-2">ID</th>
+              <th className="py-2">Origin</th>
               <th className="py-2">Amount</th>
               <th className="py-2">Status</th>
               <th className="py-2">Customer</th>
@@ -164,22 +206,37 @@ export default function PaymentsPage() {
             </tr>
           </thead>
           <tbody>
-            {payments.map((payment) => (
-              <tr key={payment.id} className="border-b">
-                <td className="py-2">{payment.id}</td>
-                <td className="py-2">
-                  {payment.amount} {payment.currency}
-                </td>
-                <td className="py-2">{payment.status}</td>
-                <td className="py-2">{payment.customerEmail ?? '—'}</td>
-                <td className="py-2">
-                  {new Date(payment.createdAt).toLocaleDateString()}
-                </td>
-              </tr>
-            ))}
+            {filteredPayments.map((payment) => {
+              const { label, Icon } = ORIGIN_META[payment.origin];
+              return (
+                <tr key={payment.id} className="border-b">
+                  <td className="py-2">{payment.id}</td>
+                  <td className="py-2">
+                    <span
+                      className="inline-flex items-center justify-center"
+                      title={label}
+                      aria-label={label}
+                    >
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  </td>
+                  <td className="py-2">
+                    {payment.amount} {payment.currency}
+                  </td>
+                  <td className="py-2">{payment.status}</td>
+                  <td className="py-2">{payment.customerEmail ?? '—'}</td>
+                  <td className="py-2">
+                    {new Date(payment.createdAt).toLocaleDateString()}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}
+    </div>
+  );
+}
     </div>
   );
 }

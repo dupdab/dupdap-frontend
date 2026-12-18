@@ -30,6 +30,7 @@ function LoginForm() {
   const next = resolveNextPath(searchParams.get('next'));
 
   const [showPassword, setShowPassword] = useState(false);
+  const [stayLoggedIn, setStayLoggedIn] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   // Brief client-side cooldown after a failed attempt. This is defence in
   // depth only — the backend remains the authoritative rate limiter.
@@ -73,7 +74,7 @@ function LoginForm() {
       if (!isAuthResponse(response.data)) {
         throw new Error('Unexpected response from server');
       }
-      setAuth(response.data.merchant);
+      setAuth(response.data.merchant, stayLoggedIn);
       router.push(next);
     } catch (err) {
       const message = getErrorMessage(err) ?? 'Invalid credentials';
@@ -197,41 +198,22 @@ function LoginForm() {
               )}
             </div>
 
+            <div className="flex items-center">
+              <input
+                id="stay-logged-in"
+                type="checkbox"
+                data-testid="stay-logged-in-checkbox"
+                checked={stayLoggedIn}
+                onChange={(e) => setStayLoggedIn(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              <label htmlFor="stay-logged-in" className="ml-2 block text-sm text-gray-700">
+                Stay logged in
+              </label>
+            </div>
+
             <button
               type="submit"
               data-testid="login-submit-button"
               disabled={loading}
-              className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading ? t('auth.signingIn') : t('auth.signIn')}
-            </button>
-          </fieldset>
-        </form>
-
-        <p className="mt-6 text-center text-sm text-gray-600">
-          {t('auth.noAccount')}{' '}
-          <Link href="/auth/register" className="font-medium text-indigo-600 hover:text-indigo-500">
-            {t('auth.createOne')}
-          </Link>
-        </p>
-        <p className="mt-2 text-center text-sm text-gray-600">
-          <Link href="/auth/forgot-password" className="font-medium text-indigo-600 hover:text-indigo-500">
-            {t('auth.forgotPassword')}
-          </Link>
-        </p>
-      </div>
-    </div>
-  );
-}
-
-/**
- * `useSearchParams` opts the component out of static prerendering, so it must
- * sit behind a Suspense boundary.
- */
-export default function LoginPage() {
-  return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-gray-50"><LoadingSpinner showLabel /></div>}>
-      <LoginForm />
-    </Suspense>
-  );
-}
+              className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-of

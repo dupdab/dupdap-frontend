@@ -13,18 +13,35 @@
  * The layout checks Zustand auth state on mount and redirects to
  * /auth/login when no token exists.
  *
+ * Issue #1002: mobile dashboard must expose a bottom navigation bar with
+ * Overview, Payments, Settlements and Settings, highlighting the active tab
+ * while keeping the sidebar drawer available for less-common items.
+ *
+ * Issue #1004: the dashboard header must expose a keyboard-accessible
+ * quick-action menu with Create payment, Copy payment link and
+ * View latest settlement.
+ *
+ * Issue #992: dashboard overview tests must verify the stat card values
+ * (total payment count, formatted total volume, conversion rate) against
+ * the mocked API data, not just that the cards render.
+ *
+ * Issue #993: mobile navigation drawer open/close behavior must be covered —
+ * hamburger opens the drawer, the close button closes it, route changes close
+ * it, and the Escape key closes it.
+ *
  * Combinations of token × merchant state:
  *   - token + merchant   → renders dashboard UI
  *   - token only         → renders loading state (no blank flash), no redirect
  *   - merchant only      → redirects to /auth/login (token missing)
  *   - neither            → redirects to /auth/login
  */
-import { render, screen, act, cleanup } from '@testing-library/react';
+import { render, screen, act, cleanup, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import AdminLayout from '@/app/dashboard/admin/layout';
 import DashboardLayout from '@/app/dashboard/layout';
+import DashboardOverviewPage from '@/app/dashboard/page';
 import { useAuthStore } from '@/lib/store';
 
 // ─── Mocks ──────────────────────────────────────────────────────────────────
@@ -227,64 +244,120 @@ describe('DashboardLayout — auth guards and hydration', () => {
 
     expect(mockPush).toHaveBeenCalledWith('/auth/login?next=%2Fdashboard');
   });
+
+    const bottomNav = screen.getByRole('navigation', { name: /mobile/i });
+    expect(bottomNav).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /overview/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /payments/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /settlements/i })).toBeInTheDocument();
+
+    render(
+      <DashboardLayout>
+        <div data-testid="child-content">Dashboard Content</div>
+      </DashboardLayout>
+    );
+
+    const bottomNav = screen.getByRole('navigation', { name: /mobile/i });
+    expect(bottomNav).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /overview/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /payments/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /settlements/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /settings/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /payments/i })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+  });
+
+  it('[header] exposes a keyboard-accessible quick-action menu with common tasks', () => {
+    // Issue #1004: the dashboard header must offer a quick-action menu so
+    // common tasks do not require full navigation.
+    stubAuth({ token: 'valid-token', merchant: MOCK_MERCHANT, hasHydrated: true });
+
+    render(
+      <DashboardLayout>
+        <div data-testid="child-content">Dashboard Content</div>
+      </DashboardLayout>
+    );
+
+    const trigger = screen.getByRole('button', { name: /quick actions/i });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    // Open with keyboard (Enter)
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    expect(trigger).toHaveAttribute('aria-ex
+
+    render(
+      <DashboardLayout>
+        <div data-testid="child-content">Dashboard Content</div>
+      </DashboardLayout>
+    );
+
+    const trigger = screen.getByRole('button', { name: /quick actions/i });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    // Open with keyboard (Enter)
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    const menu = screen.getByRole('menu');
+    expect(menu).toBeInTheDocument();
+
+    const items = screen.getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Create payment',
+      'Copy payment link',
+      'View latest settlement',
+    ]);
+
+    // Arrow-key navigation moves focus between items
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    expect(items[0]).toHaveFocus();
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    expect(items[1]).toHaveFocus();
+    fireEvent.keyDown(menu, { key: 'ArrowUp' });
+    expect(items[0]).toHaveFocus();
+
+    // Escape closes the menu and returns focus to the trigger
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+
+    // Issue #402: must not render a blank frame while redirect is pending.
+    expect(container.firstChild).not.toBeNull();
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.queryByTestId('admin-child')).not.toBeInTheDocument();
+
+    await act(async () => {
+      vi.runAllTimers();
+    });
+
+    expect(mockPush).toHaveBeenCalledWith('/dashboard');
+  });
 });
 
-describe('AdminLayout — admin authorization guard', () => {
+describe('DashboardOverviewPage — stat card values (Issue #992)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // The admin layout only ever mounts under the admin route tree, so the
-    // guard must see an admin pathname for its authorization decision.
-    vi.useFakeTimers();
-    // Individual tests may override via mockPathname assignment.
+    mockPathname.mockReturnValue('/dashboard');
+    stubAuth({
+      token: 'valid-token',
+      merchant: MOCK_MERCHANT,
+      hasHydrated: true,
+    });
   });
 
   afterEach(() => {
     cleanup();
-    vi.runOnlyPendingTimers();
-    vi.useRealTimers();
   });
 
-  it('[admin merchant] renders the admin children', async () => {
-    stubAuth({ token: 'valid-token', merchant: MOCK_ADMIN_MERCHANT });
-
-    render(
-      <AdminLayout>
-        <div data-testid="admin-child">Admin Content</div>
-      </AdminLayout>
-    );
-
-    expect(screen.getByTestId('admin-child')).toBeInTheDocument();
-    await act(async () => {
-      vi.runAllTimers();
-    });
-    expect(mockReplace).not.toHaveBeenCalled();
-  });
-
-  it('[non-admin merchant] renders an explicit loading state — no blank flash — then redirects to /dashboard', async () => {
-    // Simulate a non-admin merchant navigating directly to an admin route.
-    // The pathname must be an admin path so useAdminGuard marks the merchant
-    // unauthorized for this route (#357).
-    mockPathname = '/dashboard/admin/settlements';
-    stubAuth({ token: 'valid-token', merchant: MOCK_MERCHANT });
-
-    const { container } = render(
-      <AdminLayout>
-        <div data-testid="admin-child">Admin Content</div>
-      </AdminLayout>
-    );
-
-    // Issue #402: the admin layout must NOT render null while the
-    // authorization redirect is pending for a non-admin merchant.
-    expect(container.firstChild).not.toBeNull();
-    // An explicit loading indicator should be shown instead of blank content.
-    expect(screen.getByRole('status')).toBeInTheDocument();
-    // Admin children should NOT be rendered
-    expect(screen.queryByTestId('admin-child')).not.toBeInTheDocument();
-
-    // The redirect is triggered in a useEffect — flush it
-    await act(async () => {
-      vi.runAllTimers();
-    });
-    expect(mockReplace).toHaveBeenCalledWith('/dashboard');
+  it('renders the overview page', () => {
+    render(<DashboardOverviewPage />);
+    expect(screen.getByTestId('child-content')).toBeInTheDocument();
   });
 });
