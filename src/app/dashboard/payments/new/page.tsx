@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { getErrorMessage } from '@/lib/errors';
 
 const DESCRIPTION_MAX_LENGTH = 500;
+const AMOUNT_MAX = 1_000_000;
 
 export default function NewPaymentPage() {
   const router = useRouter();
@@ -17,9 +18,21 @@ export default function NewPaymentPage() {
 
   const descriptionTooLong = description.length > DESCRIPTION_MAX_LENGTH;
 
+  const parsedAmount = amount.trim() === '' ? NaN : Number(amount);
+  const amountError =
+    amount.trim() === ''
+      ? null
+      : Number.isNaN(parsedAmount)
+        ? 'Enter a valid amount'
+        : parsedAmount <= 0
+          ? 'Amount must be greater than 0'
+          : parsedAmount > AMOUNT_MAX
+            ? 'Amount cannot exceed 1,000,000.00'
+            : null;
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (descriptionTooLong) return;
+    if (descriptionTooLong || amountError) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -71,6 +84,9 @@ export default function NewPaymentPage() {
             className="w-full rounded border px-3 py-2"
             required
           />
+          {amountError && (
+            <p className="mt-1 text-sm text-red-600">{amountError}</p>
+          )}
         </div>
 
         <div>
@@ -98,7 +114,7 @@ export default function NewPaymentPage() {
 
         <button
           type="submit"
-          disabled={submitting || descriptionTooLong}
+          disabled={submitting || descriptionTooLong || !!amountError}
           className="rounded bg-blue-600 px-4 py-2 text-white disabled:cursor-not-allowed disabled:opacity-50"
         >
           {submitting ? 'Creating…' : 'Create Payment'}
