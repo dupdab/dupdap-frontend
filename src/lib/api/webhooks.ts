@@ -87,3 +87,23 @@ export async function fetchWebhookDeliveries(
   }
   return res.json();
 }
+
+export async function sendTestWebhookEvent(webhookId: string): Promise<void> {
+  const res = await fetch('/webhooks/test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ webhookId }),
+  });
+  if (!res.ok) {
+    let message = 'Failed to send test event';
+    try {
+      const data = await res.json();
+      if (data && typeof data.error === 'string') {
+        message = data.error;
+      }
+    } catch {
+      // ignore parse errors and use default message
+    }
+    throw new Error(message);
+  }
+}
