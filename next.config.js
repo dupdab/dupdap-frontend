@@ -114,6 +114,9 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline'",
               `connect-src ${connectSrc.join(' ')}`,
               "img-src 'self' data: blob:",
+              // Fonts are self-hosted (no Google Fonts / CDN font links), so
+              // font-src stays locked to 'self'. Any future external font or
+              // icon CDN must be self-hosted or added here with SRI hashes.
               "font-src 'self'",
               "frame-ancestors 'none'",
               "base-uri 'self'",
