@@ -282,5 +282,3 @@ export default function DashboardLayout({
 
   // Show a neutral loading state while Zustand rehydrates from localStorage.
   // This prevents both the blank-page flash and the premature r
-
-/* … truncated 7938 chars — edit only what you need near the top … */

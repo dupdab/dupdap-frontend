@@ -28,4 +28,17 @@ describe("STATUS_COLORS", () => {
 
     expect(fallingBack).toEqual([]);
   });
+
+  it("distinguishes PENDING and EXPIRED payment colors", () => {
+    expect(STATUS_COLORS[PaymentStatus.PENDING]).not.toBe(
+      STATUS_COLORS[PaymentStatus.EXPIRED]
+    );
+  });
+
+  it("uses yellow for PENDING, grey for EXPIRED, blue for CONFIRMED, green for SETTLED", () => {
+    expect(STATUS_COLORS[PaymentStatus.PENDING]).toMatch(/yellow/i);
+    expect(STATUS_COLORS[PaymentStatus.EXPIRED]).toMatch(/gray|grey/i);
+    expect(STATUS_COLORS[PaymentStatus.CONFIRMED]).toMatch(/blue/i);
+    expect(STATUS_COLORS[PaymentStatus.SETTLED]).toMatch(/green/i);
+  });
 });

@@ -128,6 +128,9 @@ export default function PaymentDetailPage() {
   const StatusIcon = STATUS_ICONS[status];
   const currentStep = statusIndex(status);
   const isTerminalFailure = status === 'failed' || status === 'cancelled';
+  const isConfirmedOrSettled =
+    status === 'confirmed' || status === 'settled' || status === 'completed';
+  const txHash = payment.stellarTxHash ?? null;
 
   return (
     <div className="space-y-6 p-6">
@@ -176,6 +179,21 @@ export default function PaymentDetailPage() {
               </span>
             }
           />
+          {isConfirmedOrSettled && txHash ? (
+            <Field
+              label="Stellar transaction hash"
+              value={
+                <a
+                  href={`https://stellar.expert/explorer/public/tx/${txHash}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="break-all font-mono text-sm text-brand-700 hover:underline"
+                >
+                  {txHash}
+                </a>
+              }
+            />
+          ) : null}
           <Field label="Created" value={formatDate(payment.createdAt)} />
           <Field label="Updated" value={formatDate(payment.updatedAt)} />
           <Field label="Expires" value={formatDate(payment.expiresAt)} />
@@ -240,26 +258,4 @@ export default function PaymentDetailPage() {
                 <th scope="col" className="py-2">Event</th>
                 <th scope="col" className="py-2">Status</th>
                 <th scope="col" className="py-2">Response time</th>
-                <th scope="col" className="py-2">Sent</th>
-              </tr>
-            </thead>
-            <tbody>
-              {deliveries.map((delivery) => (
-                <tr key={delivery.id} className="border-b border-gray-100">
-                  <td className="py-2 font-mono text-xs">{delivery.event}</td>
-                  <td className="py-2">{delivery.statusCode ?? 'no response'}</td>
-                  <td className="py-2">
-                    {delivery.responseTimeMs != null
-                      ? `${delivery.responseTimeMs} ms`
-                      : '—'}
-                  </td>
-                  <td className="py-2">{formatDate(delivery.createdAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-    </div>
-  );
-}
+                <th scope="col" cla
