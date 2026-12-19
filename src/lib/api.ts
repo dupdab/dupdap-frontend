@@ -217,13 +217,27 @@ export const paymentsApi = {
     page = 1,
     limit = 20,
     config?: AxiosRequestConfig,
-    status?: string
+    filters?:
+      | string
+      | {
+          status?: string;
+          search?: string;
+          dateFrom?: string;
+          dateTo?: string;
+        }
   ) => {
     const params = new URLSearchParams({
       page: String(page),
       limit: String(limit),
     });
-    if (status) params.set('status', status);
+    if (typeof filters === 'string') {
+      if (filters) params.set('status', filters);
+    } else if (filters) {
+      if (filters.status) params.set('status', filters.status);
+      if (filters.search) params.set('search', filters.search);
+      if (filters.dateFrom) params.set('dateFrom', filters.dateFrom);
+      if (filters.dateTo) params.set('dateTo', filters.dateTo);
+    }
     return api.get<PaymentListResponse>(`/payments?${params.toString()}`, config);
   },
   get: (id: string) => api.get<Payment>(`/payments/${id}`),
