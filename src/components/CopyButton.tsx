@@ -26,6 +26,26 @@ interface CopyButtonProps {
   onCopied?: () => void;
 }
 
+function fallbackCopy(value: string): boolean {
+  if (typeof document === 'undefined' || typeof document.execCommand !== 'function') {
+    return false;
+  }
+  const textarea = document.createElement('textarea');
+  textarea.value = value;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  try {
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    document.body.removeChild(textarea);
+  }
+}
+
 export function CopyButton({
   value,
   label,
@@ -37,12 +57,23 @@ export function CopyButton({
   const [copied, setCopied] = useState(false);
 
   const handleClick = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
+    let success = false;
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(value);
+        success = true;
+      } catch {
+        success = false;
+      }
+    }
+    if (!success) {
+      success = fallbackCopy(value);
+    }
+    if (success) {
       setCopied(true);
       onCopied?.();
       setTimeout(() => setCopied(false), 2000);
-    } catch {
+    } else {
       toast.error('Failed to copy');
     }
   };
