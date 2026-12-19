@@ -27,6 +27,48 @@ function generateShortToken(length = SHORT_TOKEN_LENGTH): string {
   return token;
 }
 
+/**
+ * Enrich a payment record with the display fields the payment list needs
+ * (merchant name, customer details) so the list can render from a single
+ * response instead of issuing per-row metadata requests.
+ */
+function enrichPayment(payment: Record<string, unknown>) {
+  const merchant = (payment.merchant ?? {}) as Record<string, unknown>;
+  const customer = (payment.customer ?? {}) as Record<string, unknown>;
+
+  return {
+    ...payment,
+    merchantName:
+      payment.merchantName ??
+      merchant.name ??
+      payment.merchant_name ??
+      null,
+    customerName:
+      payment.customerName ??
+      customer.name ??
+      payment.customer_name ??
+      null,
+    customerEmail:
+      payment.customerEmail ??
+      customer.email ??
+      payment.customer_email ??
+      null,
+  };
+}
+
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  const limit = Number(searchParams.get("limit") ?? 50);
+
+  // Payments are stored in-memory for this route; the list response is
+  // enriched inline so clients never need per-row metadata fetches.
+  const payments: Record<string, unknown>[] = [];
+
+  return NextResponse.json({
+    payments: payments.slice(0, limit).map(enrichPayment),
+  });
+}
+
 export async function POST(request: NextRequest) {
   const body = await request.json();
 

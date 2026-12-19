@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import { TrendingUp, CreditCard, Percent, Clock, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -94,20 +94,33 @@ export default function DashboardPage() {
 
   // Deduplicated, abortable queries: React Query shares in-flight requests by key
   // and passes an AbortSignal that cancels the request on unmount/navigation.
-  const paymentsQuery = useQuery({
-    queryKey: ['payments', 'list', 1, 5],
-    queryFn: ({ signal }) => paymentsApi.list(1, 5, { signal }),
-  });
-  const statsQuery = useQuery({
-    queryKey: ['payments', 'stats'],
-    queryFn: ({ signal }) => paymentsApi.stats({ signal }),
+  // #983: fetch payments, stats, and settlements in parallel via useQueries so
+  // the overview TTFB is the slowest request instead of the sum of all three.
+  const [paymentsQuery, statsQuery, settlementsQuery] = useQueries({
+    queries: [
+      {
+        queryKey: ['payments', 'list', 1, 5],
+        queryFn: ({ signal }) => paymentsApi.list(1, 5, { signal }),
+      },
+      {
+        queryKey: ['payments', 'stats'],
+        queryFn: ({ signal }) => paymentsApi.stats({ signal }),
+      },
+      {
+        queryKey: ['settlements', 'summary'],
+        queryFn: ({ signal }) => paymentsApi.settlementsSummary({ signal }),
+      },
+    ],
   });
 
   const payments: Payment[] = paymentsQuery.data?.data.payments ?? [];
   const stats: PaymentStats[] = statsQuery.data?.data ?? [];
-  const loading = paymentsQuery.isLoading || statsQuery.isLoading;
+  const loading =
+    paymentsQuery.isLoading || statsQuery.isLoading || settlementsQuery.isLoading;
   const error =
-    paymentsQuery.isError || statsQuery.isError ? t('dashboard.loadError') : '';
+    paymentsQuery.isError || statsQuery.isError || settlementsQuery.isError
+      ? t('dashboard.loadError')
+      : '';
 
   // Live stats from GET /payments/stats (#794).
   const { totalVolume, conversionRate, pendingCount, totalPayments } =
@@ -239,18 +252,4 @@ export default function DashboardPage() {
                 <Legend />
                 <Line
                   yAxisId="volume"
-                  type="monotone"
-                  dataKey="volume"
-                  name="Volume (USD)"
-                  stroke="#2563eb"
-                  strokeWidth={2}
-                  dot={false}
-                />
-                <Line
-                  yAxisId="count"
-                  type="monotone"
-                  dataKey="count"
-                  name="Payments"
-                  stroke="#9
-
-/* … truncated 3659 chars — edit only what you need near the top … */
+                  type=

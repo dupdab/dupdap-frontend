@@ -42,3 +42,43 @@ describe("STATUS_COLORS", () => {
     expect(STATUS_COLORS[PaymentStatus.SETTLED]).toMatch(/green/i);
   });
 });
+
+describe("Zustand store middleware", () => {
+  const STORAGE_KEY = "payment-store";
+
+  beforeEach(() => {
+    localStorage.clear();
+    jest.resetModules();
+  });
+
+  it("persists state to localStorage via persist middleware", () => {
+    const { useStore } = require("../store");
+    useStore.setState({ selectedStatus: PaymentStatus.PENDING });
+
+    const raw = localStorage.getItem(STORAGE_KEY);
+    expect(raw).not.toBeNull();
+    const parsed = JSON.parse(raw as string);
+    expect(parsed.state.selectedStatus).toBe(PaymentStatus.PENDING);
+  });
+
+  it("does not break the store when devtools middleware is active in tests", () => {
+    const { useStore } = require("../store");
+    expect(() => {
+      useStore.setState({ selectedStatus: PaymentStatus.CONFIRMED });
+    }).not.toThrow();
+    expect(useStore.getState().selectedStatus).toBe(PaymentStatus.CONFIRMED);
+  });
+
+  it("rehydrates correctly with partial stored state", () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ state: { selectedStatus: PaymentStatus.SETTLED }, version: 0 })
+    );
+
+    const { useStore } = require("../store");
+    const state = useStore.getState();
+
+    expect(state.selectedStatus).toBe(PaymentStatus.SETTLED);
+    expect(state).toHaveProperty("selectedStatus");
+  });
+});

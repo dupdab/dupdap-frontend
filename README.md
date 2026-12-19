@@ -197,3 +197,6 @@ Notes:
 
 <!-- handsoff-issue-1023 -->
 - #1023: dashboard: settings page bank account section shows no connection status — merchants don't know if payout is configured
+
+<!-- handsoff-issue-986 -->
+- #986: performance: dashboard pages do not use React.memo on expensive child components — full re-renders on every state change

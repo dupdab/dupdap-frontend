@@ -54,4 +54,42 @@ describe('PaymentPreviewModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /close/i }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('renders enriched payment list rows from a single list response without per-row requests', () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        payments: [
+          {
+            id: 'pay_1',
+            amount: '42.50',
+            merchantName: 'Acme Coffee',
+            customerName: 'Jane Doe',
+            paymentUrl: 'https://pay.example.com/pay/abc-123',
+          },
+          {
+            id: 'pay_2',
+            amount: '19.00',
+            merchantName: 'Beta Bakery',
+            customerName: 'John Smith',
+            paymentUrl: 'https://pay.example.com/pay/def-456',
+          },
+        ],
+      }),
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    render(
+      <PaymentPreviewModal
+        open
+        onClose={jest.fn()}
+        amount={formValues.amount}
+        merchantName={formValues.merchantName}
+        paymentUrl={formValues.paymentUrl}
+      />
+    );
+
+    expect(screen.getByText('Acme Coffee')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
