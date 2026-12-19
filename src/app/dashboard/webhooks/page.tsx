@@ -18,6 +18,7 @@ import { webhooksApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/errors';
 import toast from '@/lib/toast';
 import type { Webhook, WebhookDelivery } from '@/lib/types';
+import { validateWebhookUrl } from '@/lib/validateWebhookUrl';
 import {
   WEBHOOK_EVENTS,
   WEBHOOK_EVENT_DETAILS,
@@ -361,6 +362,7 @@ export default function WebhooksPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [urlError, setUrlError] = useState('');
   const [secretRevealed, setSecretRevealed] = useState(false);
   const [expandedEvents, setExpandedEvents] = useState<string[]>([]);
   const [deliveriesFor, setDeliveriesFor] = useState<Webhook | null>(null);
@@ -384,12 +386,18 @@ export default function WebhooksPage() {
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
+    const nextUrlError = validateWebhookUrl(form.url);
+    if (nextUrlError) {
+      setUrlError(nextUrlError);
+      return;
+    }
     if (form.events.length === 0) {
       setFormError('Select at least one event');
       toast.error('Select at least one event');
       return;
     }
     setFormError('');
+    setUrlError('');
     setCreating(true);
     try {
       const payload = {
@@ -450,6 +458,7 @@ export default function WebhooksPage() {
     setForm({ url: '', events: [], secret: '' });
     setSecretRevealed(false);
     setFormError('');
+    setUrlError('');
     setExpandedEvents([]);
   };
 
@@ -535,12 +544,22 @@ export default function WebhooksPage() {
                 type="url"
                 required
                 value={form.url}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, url: e.target.value }))
-                }
+                onChange={(e) => {
+                  const nextUrl = e.target.value;
+                  setForm((f) => ({ ...f, url: nextUrl }));
+                  if (urlError) setUrlError(validateWebhookUrl(nextUrl) ?? '');
+                }}
+                onBlur={() => setUrlError(validateWebhookUrl(form.url) ?? '')}
                 placeholder="https://example.com/webhooks"
                 className="input font-mono"
+                aria-invalid={urlError ? true : undefined}
+                aria-describedby={urlError ? 'webhook-url-error' : undefined}
               />
+              {urlError ? (
+                <p id="webhook-url-error" className="mt-1 text-xs text-red-600" role="alert">
+                  {urlError}
+                </p>
+              ) : null}
             </div>
 
             <fieldset
