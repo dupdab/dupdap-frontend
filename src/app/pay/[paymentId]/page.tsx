@@ -27,6 +27,7 @@ import {
 } from '@/lib/utils';
 
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { PaymentTerminalState } from '@/components/payment/PaymentTerminalState';
 import { PaymentStepIndicator } from '@/components/payment/PaymentStepIndicator';
 
 const STATUS_ICONS: Record<string, React.ReactNode> = {
@@ -1117,6 +1118,8 @@ function PayPageContent({ paymentId }: { paymentId: string }) {
                 </>
               )}
             </>
+          ) : payment.status === 'cancelled' ? (
+            <PaymentTerminalState payment={payment} />
           ) : (
             <div className="text-center py-6">
               {STATUS_ICONS[payment.status] ?? DEFAULT_STATUS_ICON}
