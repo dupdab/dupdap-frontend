@@ -27,6 +27,7 @@ import {
 } from '@/lib/utils';
 
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { PaymentStepIndicator } from '@/components/payment/PaymentStepIndicator';
 
 const STATUS_ICONS: Record<string, React.ReactNode> = {
   pending: <Clock className="w-8 h-8 text-yellow-500" />,
@@ -978,6 +979,8 @@ function PayPageContent({ paymentId }: { paymentId: string }) {
               onRefresh={refreshPayment}
             />
           )}
+
+          <PaymentStepIndicator status={payment.status} />
 
           {isSettled ? (
             <>
