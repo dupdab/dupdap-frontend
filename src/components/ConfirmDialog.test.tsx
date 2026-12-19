@@ -183,6 +183,38 @@ describe('ConfirmDialog', () => {
     expect(confirmBtn.className).toContain('btn-primary');
   });
 
+  it('renders default variant without warning icon', () => {
+    render(
+      <ConfirmDialog
+        open={true}
+        message="Safe action"
+        variant="default"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByTestId('confirm-dialog-warning-icon')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm' }).className).toContain('btn-primary');
+  });
+
+  it('renders destructive variant with warning icon and red confirm button', () => {
+    render(
+      <ConfirmDialog
+        open={true}
+        message="Danger action"
+        variant="destructive"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId('confirm-dialog-warning-icon')).toBeInTheDocument();
+    const confirmBtn = screen.getByRole('button', { name: 'Confirm' });
+    expect(confirmBtn.className).toContain('bg-red-500');
+    expect(confirmBtn.className).not.toContain('btn-primary');
+  });
+
   it('handles loading state by disabling buttons and showing "Working..." label', async () => {
     const handleConfirm = vi.fn();
     const handleCancel = vi.fn();

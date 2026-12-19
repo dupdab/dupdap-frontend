@@ -1,5 +1,6 @@
 'use client';
 
+import { AlertTriangle } from 'lucide-react';
 import { useEffect } from 'react';
 
 interface ConfirmDialogProps {
@@ -12,7 +13,9 @@ interface ConfirmDialogProps {
   confirmLabel?: string;
   /** Label for the cancel button. Defaults to "Cancel". */
   cancelLabel?: string;
-  /** When true, the confirm button uses destructive (red) styling. */
+  /** Visual style. "destructive" shows a warning icon and red confirm button. */
+  variant?: 'default' | 'destructive';
+  /** Back-compat: when true, treated as variant="destructive". */
   destructive?: boolean;
   /** When true, both buttons are disabled and confirm shows "Working…". */
   loading?: boolean;
@@ -35,11 +38,13 @@ export default function ConfirmDialog({
   message,
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
+  variant = 'default',
   destructive = false,
   loading = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const isDestructive = variant === 'destructive' || destructive;
   // Escape key dismisses the dialog (mirrors Modal.tsx / dashboard drawer).
   useEffect(() => {
     if (!open) return;
@@ -72,18 +77,30 @@ export default function ConfirmDialog({
         aria-describedby="confirm-dialog-description"
         className="relative z-10 w-full max-w-sm rounded-xl bg-white dark:bg-gray-900 p-6 shadow-xl"
       >
-        <h2
-          id="confirm-dialog-title"
-          className="text-base font-semibold text-gray-900 dark:text-gray-100"
-        >
-          {title}
-        </h2>
-        <p
-          id="confirm-dialog-description"
-          className="mt-2 text-sm text-gray-600 dark:text-gray-300"
-        >
-          {message}
-        </p>
+        <div className="flex items-start gap-3">
+          {isDestructive && (
+            <div
+              data-testid="confirm-dialog-warning-icon"
+              className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400"
+            >
+              <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+            </div>
+          )}
+          <div className="min-w-0">
+            <h2
+              id="confirm-dialog-title"
+              className="text-base font-semibold text-gray-900 dark:text-gray-100"
+            >
+              {title}
+            </h2>
+            <p
+              id="confirm-dialog-description"
+              className="mt-2 text-sm text-gray-600 dark:text-gray-300"
+            >
+              {message}
+            </p>
+          </div>
+        </div>
 
         <div className="mt-6 flex justify-end gap-3">
           <button
@@ -99,7 +116,7 @@ export default function ConfirmDialog({
             disabled={loading}
             onClick={onConfirm}
             className={
-              destructive
+              isDestructive
                 ? 'rounded-md bg-red-500 px-4 py-2 text-sm font-medium text-white hover:bg-red-600 disabled:opacity-50'
                 : 'btn-primary disabled:opacity-50'
             }

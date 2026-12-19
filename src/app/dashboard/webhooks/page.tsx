@@ -709,6 +709,7 @@ export default function WebhooksPage() {
         message="This webhook will stop receiving event notifications."
         confirmLabel="Delete"
         loading={deleting}
+        variant="destructive"
         onConfirm={() => deletingId && remove(deletingId)}
         onCancel={() => setDeletingId(null)}
       />
