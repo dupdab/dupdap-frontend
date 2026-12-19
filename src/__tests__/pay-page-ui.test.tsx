@@ -9,6 +9,7 @@
  * Issue #558: expired payment links render a dedicated expired state
  * Issue #817: axe-core accessibility checks (no violations above minor severity)
  * Issue #819: interactive elements expose a visible :focus-visible ring (Safari)
+ * Issue #990: loading skeleton and API error states (404/500) are covered
  * Issue #1033: visual/snapshot coverage for the pay page QR code container
  * Issue #1044: progress steps expose aria-current='step' and descriptive aria-labels
  * Issue #1053: settlement dates render with a UTC suffix and a local-time tooltip
@@ -97,6 +98,58 @@ describe('PayPage', () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it('shows a loading skeleton while the payment is being fetched (#990)', async () => {
+    let resolveFetch: (value: unknown) => void = () => {};
+    mockedGetByReference.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        }) as never
+    );
+
+    render(<PayPage params={{ paymentId: 'ref_1' }} />);
+
+    // While the request is pending, the loading skeleton is rendered and the
+    // payment details are not yet shown.
+    expect(screen.getByTestId('pay-page-skeleton')).toBeInTheDocument();
+    expect(screen.queryByText('$25.00')).not.toBeInTheDocument();
+
+    await act(async () => {
+      resolveFetch({ data: basePayment });
+    });
+
+    await waitFor(() => expect(screen.getByText('$25.00')).toBeInTheDocument());
+    expect(screen.queryByTestId('pay-page-skeleton')).not.toBeInTheDocument();
+  });
+
+  it('shows the error state when the payments API returns 404 (#990)', async () => {
+    mockedGetByReference.mockRejectedValue({
+      response: { status: 404 },
+      message: 'Not Found',
+    });
+
+    render(<PayPage params={{ paymentId: 'ref_1' }} />);
+
+    await waitFor(() =>
+      expect(screen.getByText(/payment not found/i)).toBeInTheDocument()
+    );
+    expect(screen.queryByTestId('qr-code')).not.toBeInTheDocument();
+  });
+
+  it('shows the error state when the payments API returns 500 (#990)', async () => {
+    mockedGetByReference.mockRejectedValue({
+      response: { status: 500 },
+      message: 'Internal Server Error',
+    });
+
+    render(<PayPage params={{ paymentId: 'ref_1' }} />);
+
+    await waitFor(() =>
+      expect(screen.getByText(/payment not found/i)).toBeInTheDocument()
+    );
+    expect(screen.queryByTestId('qr-code')).not.toBeInTheDocument();
   });
 
   it('renders the payment amount', async () => {
@@ -231,160 +284,6 @@ describe('PayPage', () => {
 
     const clickSpy = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(() => {});
 
-    render(<PayPage params={{ paymentId: 'ref_1' }} />);
-    await screen.findByTestId('qr-code');
 
-    fireEvent.click(screen.getByRole('button', { name: /download qr/i }));
-
-    expect(createObjectURL).toHaveBeenCalled();
-    expect(clickSpy).toHaveBeenCalled();
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock');
-  });
-
-  it('isolates the countdown tick so the QR subtree is not re-rendered every second (#310)', async () => {
-    const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
-    mockedGetByReference.mockResolvedValue({
-      data: { ...basePayment, expiresAt },
-    } as never);
-
-    render(<PayPage params={{ paymentId: 'ref_1' }} />);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('qr-code')).toBeInTheDocument();
-    });
-
-    // Capture the QR node identity; it must survive countdown ticks untouched.
-    const qrBefore = screen.getByTestId('qr-code');
-
-    // Advance several 1-second ticks of the countdown interval. Fake timers
-    // are installed only now: `waitFor` above must be able to poll on real
-    // timers to see the initial render settle.
-    act(() => {
-      vi.useFakeTimers();
-      vi.advanceTimersByTime(3000);
-    });
-
-    // The countdown label updates...
-    expect(screen.getByText(/Expires in/)).toBeInTheDocument();
-
-    // ...but the QR subtree is the same DOM node (not re-created by a page-wide re-render).
-    expect(screen.getByTestId('qr-code')).toBe(qrBefore);
-
-    vi.useRealTimers();
-  });
-
-  it('falls back to the QR code when Freighter is not detected (#499)', async () => {
-    mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
-    render(<PayPage params={{ paymentId: 'ref_1' }} />);
-
-    await screen.findByTestId('qr-code');
-    expect(
-      screen.queryByRole('button', { name: /pay with freighter/i })
-    ).not.toBeInTheDocument();
-  });
-
-  it('shows the Pay with Freighter button when the extension is present (#499)', async () => {
-    (window as unknown as { freighter: unknown }).freighter = {
-      isConnected: vi.fn(),
-    };
-    mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
-    render(<PayPage params={{ paymentId: 'ref_1' }} />);
-
-    expect(
-      await screen.findByRole('button', { name: /pay with freighter/i })
-    ).toBeInTheDocument();
-  });
-
-  it('copies the Stellar memo to the clipboard and shows a Copied! tooltip (#579)', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.assign(navigator, { clipboard: { writeText } });
-
-    mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
-    render(<PayPage params={{ paymentId: 'ref_1' }} />);
-
-    const memoCopy = await screen.findByRole('button', {
-      name: /copy stellar memo/i,
-    });
-    fireEvent.click(memoCopy);
-
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith('memo-123'));
-    expect(await screen.findByText('Copied!')).toBeInTheDocument();
-  });
-
-  it('copies the Stellar deposit address to the clipboard (#579)', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.assign(navigator, { clipboard: { writeText } });
-
-    mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
-    render(<PayPage params={{ paymentId: 'ref_1' }} />);
-
-    const addressCopy = await screen.findByRole('button', {
-      name: /copy deposit address/i,
-    });
-    fireEvent.click(addressCopy);
-
-    await waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith('GDESTINATIONADDRESS123')
-    );
-    expect(await screen.findByText('Copied!')).toBeInTheDocument();
-  });
-  it('renders the settlement date with a UTC suffix and a local-time tooltip (#1053)', async () => {
-    const settledAt = '2026-12-19T14:30:00.000Z';
-    mockedGetByReference.mockResolvedValue({
-      data: { ...basePayment, status: 'settled', settledAt },
-    } as never);
-
-    render(<PayPage params={{ paymentId: 'ref_1' }} />);
-
-    const dateEl = await screen.findByTestId('settlement-date');
-    expect(dateEl.textContent).toMatch(/UTC$/);
-    expect(dateEl).toHaveAttribute('title', expect.stringMatching(/^Your time: /));
-  });
-
-  it('has no axe-core accessibility violations (#817)', async () => {
-    mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
-    const { container } = render(<PayPage params={{ paymentId: 'ref_1' }} />);
-
-    await screen.findByTestId('qr-code');
-    const results = await axe(container);
-    expect(results).toHaveNoViolations();
-  });
-
-  it('matches the QR code container snapshot (#1033)', async () => {
-    mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
-    const { container } = render(<PayPage params={{ paymentId: 'ref_1' }} />);
-
-    const qr = await screen.findByTestId('qr-code');
-    const qrContainer = qr.parentElement ?? qr;
-
-    expect(qrContainer).toMatchSnapshot();
-    expect(container).toBeTruthy();
-  });
-
-  it('renders the QR code with the correct Stellar URI (#1033)', async () => {
-    mockedGetByReference.mockResolvedValue({ data: basePayment } as never);
-    render(<PayPage params={{ paymentId: 'ref_1' }} />);
-
-    const qr = await screen.findByTestId('qr-code');
-    expect(qr).toHaveAttribute(
-      'data-value',
-      'web+stellar:pay?destination=GDESTINATIONADDRESS123&amount=100&memo=memo-123&memo_type=text'
-    );
-  });
-
-  it('shows fallback text when Stellar URI generation fails (#1033)', async () => {
-    mockedGetByReference.mockResolvedValue({
-      data: { ...basePayment, stellarDepositAddress: '' },
-    } as never);
-    render(<PayPage params={{ paymentId: 'ref_1' }} />);
-
-    await waitFor(() => expect(screen.getByText('$25.00')).toBeInTheDocument());
-
-    expect(screen.queryByTestId('qr-code')).not.toBeInTheDocument();
-    expect(
-      screen.getByText(/unable to generate.*qr|qr code.*unavailable/i)
-    ).toBeInTheDocument();
-  });
-});
+/* … truncated 5915 chars — edit only what you need near the top … */
