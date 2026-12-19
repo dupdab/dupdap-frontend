@@ -27,6 +27,7 @@ import {
 } from '@/lib/utils';
 
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { ExpiredPaymentExplanation } from '@/components/payment/ExpiredPaymentExplanation';
 import { PaymentTerminalState } from '@/components/payment/PaymentTerminalState';
 import { PaymentStepIndicator } from '@/components/payment/PaymentStepIndicator';
 
@@ -397,9 +398,7 @@ function ExpiredState({ payment }: ExpiredStateProps) {
       <h2 className="text-lg font-bold text-gray-900 mb-2">
         This payment has expired
       </h2>
-      <p className="text-sm text-gray-500 mb-4">
-        The payment window has closed and this request is no longer valid.
-      </p>
+      <ExpiredPaymentExplanation payment={payment} />
       {(payment.merchantName || payment.merchantEmail) && (
         <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm mb-4">
           {payment.merchantName && (
