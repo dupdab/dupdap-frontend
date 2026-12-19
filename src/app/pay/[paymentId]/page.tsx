@@ -174,7 +174,12 @@ function QrSubtree({
           role="img"
           aria-label="Stellar payment QR code — scan with your wallet app"
         >
-          <QRCodeSVG value={stellarUri} size={160} aria-hidden="true" />
+          <QRCodeSVG
+            value={stellarUri}
+            size={300}
+            className="h-auto w-full max-w-[300px] sm:max-w-[256px]"
+            aria-hidden="true"
+          />
         </div>
       </div>
       <p className="text-center text-xs text-gray-600 mb-4 break-words">
