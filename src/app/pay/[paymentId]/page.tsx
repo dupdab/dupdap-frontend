@@ -27,6 +27,7 @@ import {
 } from '@/lib/utils';
 
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { PayOfflineBanner } from '@/components/PayOfflineBanner';
 
 const STATUS_ICONS: Record<string, React.ReactNode> = {
   pending: <Clock className="w-8 h-8 text-yellow-500" />,
@@ -940,6 +941,7 @@ function PayPageContent({ paymentId }: { paymentId: string }) {
 
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+      <PayOfflineBanner onReconnect={() => pollNowRef.current?.()} />
       <div className="card w-full max-w-[92vw] xs:max-w-sm">
         <div className="p-4 xs:p-6 border-b border-gray-100 text-center">
           <p className="text-sm text-gray-500 font-medium">DupDub</p>
