@@ -47,6 +47,15 @@ jobs:
       - name: Build
         run: pnpm run build
 
+      # Fails CI if React Query devtools leak into the production bundle (#985).
+      - name: Verify devtools absent from production bundle
+        run: |
+          if grep -rIl --exclude='*.map' -e 'react-query-devtools' -e 'ReactQueryDevtools' .next/static .next/server 2>/dev/null; then
+            echo '::error::React Query devtools found in production bundle (#985)'
+            exit 1
+          fi
+          echo 'React Query devtools absent from production bundle'
+
       - name: Build Storybook
         run: pnpm run build-storybook
 

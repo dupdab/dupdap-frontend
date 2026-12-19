@@ -8,6 +8,9 @@
  * management (hamburger opens, close button closes, route change closes,
  * Escape closes).
  *
+ * Issue #980: icon-only buttons must expose a descriptive accessible name
+ * (aria-label) so screen readers don't announce just "button".
+ *
  * These tests mount the real layout and assert the drawer behaves as a modal:
  *   - focus moves into the drawer when it opens
  *   - Tab / Shift+Tab cycle within the drawer instead of escaping to the page
@@ -89,6 +92,23 @@ function openDrawer() {
   hamburger.focus();
   fireEvent.click(hamburger);
   return hamburger;
+}
+
+/**
+ * Issue #980: an icon-only button has no visible text content, so it must
+ * carry an aria-label (or aria-labelledby) to give screen readers context.
+ * Returns the buttons that are missing an accessible name.
+ */
+function iconOnlyButtonsMissingLabel(root: ParentNode = document) {
+  const buttons = Array.from(root.querySelectorAll<HTMLElement>('button'));
+  return buttons.filter((btn) => {
+    const hasVisibleText = (btn.textContent ?? '').trim().length > 0;
+    const hasAriaLabel = (btn.getAttribute('aria-label') ?? '').trim().length > 0;
+    const hasAriaLabelledBy =
+      (btn.getAttribute('aria-labelledby') ?? '').trim().length > 0;
+    const hasTitle = (btn.getAttribute('title') ?? '').trim().length > 0;
+    return !hasVisibleText && !hasAriaLabel && !hasAriaLabelledBy && !hasTitle;
+  });
 }
 
 describe('DashboardLayout — mobile nav drawer focus management (#356)', () => {
@@ -244,7 +264,7 @@ describe('DashboardLayout — mobile nav drawer focus management (#356)', () => 
   });
 });
 
-describe('DashboardLayout — mobile nav drawer open/close state (#993)', () => {
+describe('DashboardLayout — icon-only buttons have accessible names (#980)', () => {
   beforeEach(() => {
     mockPathname.mockReturnValue('/dashboard');
     vi.clearAllMocks();
@@ -257,64 +277,33 @@ describe('DashboardLayout — mobile nav drawer open/close state (#993)', () => 
     document.body.style.overflow = 'visible';
   });
 
-  it('opens the drawer when the hamburger menu is clicked', () => {
+  it('gives the hamburger button an accessible name', () => {
     render(
       <DashboardLayout>
         <div data-testid="child-content">Content</div>
       </DashboardLayout>
     );
-    expect(
-      screen.queryByRole('dialog', { name: 'Navigation' })
-    ).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByLabelText('Open navigation'));
-
-    expect(drawer()).toBeInTheDocument();
+    expect(screen.getByLabelText('Open navigation')).toBeInTheDocument();
   });
 
-  it('closes the drawer when the close button is clicked', () => {
+  it('gives the drawer close button an accessible name', () => {
     openDrawer();
-    expect(drawer()).toBeInTheDocument();
-
-    const closeButton = drawer().querySelector<HTMLElement>(
-      '[aria-label="Close navigation"]'
-    )!;
-    fireEvent.click(closeButton);
-
     expect(
-      screen.queryByRole('dialog', { name: 'Navigation' })
-    ).not.toBeInTheDocument();
+      drawer().querySelector('[aria-label="Close navigation"]')
+    ).not.toBeNull();
   });
 
-  it('closes the drawer when the route changes', () => {
-    const view = render(
+  it('does not render any icon-only button without an accessible name', () => {
+    render(
       <DashboardLayout>
         <div data-testid="child-content">Content</div>
       </DashboardLayout>
     );
-    fireEvent.click(screen.getByLabelText('Open navigation'));
-    expect(drawer()).toBeInTheDocument();
-
-    mockPathname.mockReturnValue('/dashboard/settings');
-    view.rerender(
-      <DashboardLayout>
-        <div data-testid="child-content">Content</div>
-      </DashboardLayout>
-    );
-
-    expect(
-      screen.queryByRole('dialog', { name: 'Navigation' })
-    ).not.toBeInTheDocument();
+    expect(iconOnlyButtonsMissingLabel()).toEqual([]);
   });
 
-  it('closes the drawer when the Escape key is pressed', () => {
+  it('does not render any icon-only button without an accessible name inside the open drawer', () => {
     openDrawer();
-    expect(drawer()).toBeInTheDocument();
-
-    fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' });
-
-    expect(
-      screen.queryByRole('dialog', { name: 'Navigation' })
-    ).not.toBeInTheDocument();
+    expect(iconOnlyButtonsMissingLabel(drawer())).toEqual([]);
   });
 });

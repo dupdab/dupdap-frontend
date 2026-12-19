@@ -45,4 +45,29 @@ describe('Toaster accessibility', () => {
     expect(alert).toHaveTextContent('Something went wrong');
     expect(alert).toHaveAttribute('aria-live', 'assertive');
   });
+
+  it('gives every icon-only button an accessible name (#980)', async () => {
+    render(<Toaster position="top-right" />);
+
+    act(() => {
+      toast.success('Saved successfully');
+    });
+
+    await screen.findByRole('status');
+
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.length).toBeGreaterThan(0);
+
+    for (const button of buttons) {
+      const hasAccessibleName =
+        button.getAttribute('aria-label')?.trim() ||
+        button.getAttribute('aria-labelledby')?.trim() ||
+        button.textContent?.trim();
+
+      expect(
+        hasAccessibleName,
+        'Icon-only button is missing an accessible name (aria-label)',
+      ).toBeTruthy();
+    }
+  });
 });

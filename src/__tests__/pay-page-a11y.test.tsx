@@ -78,4 +78,28 @@ describe('PayPage accessibility (WCAG AA assertions)', () => {
     expect(activeStep).toHaveAttribute('aria-label');
     expect(activeStep.getAttribute('aria-label')?.trim().length).toBeGreaterThan(0);
   });
+
+  it('gives every icon-only button a descriptive accessible name', async () => {
+    render(<PayPage params={{ paymentId: 'ref_1' }} />);
+    await waitFor(() => expect(screen.getByTestId('qr-code')).toBeInTheDocument());
+
+    const buttons = screen.getAllByRole('button');
+    const iconOnlyButtons = buttons.filter((btn) => {
+      const text = (btn.textContent ?? '').trim();
+      return text.length === 0;
+    });
+
+    iconOnlyButtons.forEach((btn) => {
+      const ariaLabel = btn.getAttribute('aria-label')?.trim() ?? '';
+      const ariaLabelledBy = btn.getAttribute('aria-labelledby')?.trim() ?? '';
+      const title = btn.getAttribute('title')?.trim() ?? '';
+      const hasAccessibleName =
+        ariaLabel.length > 0 || ariaLabelledBy.length > 0 || title.length > 0;
+
+      expect(
+        hasAccessibleName,
+        `Icon-only button is missing an accessible name (aria-label/title): ${btn.outerHTML}`
+      ).toBe(true);
+    });
+  });
 });
