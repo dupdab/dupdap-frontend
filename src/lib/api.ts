@@ -23,6 +23,7 @@ import type {
   AnalyticsRange,
   FunnelStage,
   PeriodComparison,
+  AmlFlagListResponse,
 } from './types';
 
 /** Requests that take longer than this fail with 'Request timed out' (#800). */
@@ -190,6 +191,15 @@ export const authApi = {
     api.post('/auth/forgot-password', data),
   resetPassword: (data: { token: string; password: string }) =>
     api.post('/auth/reset-password', data),
+};
+
+export const amlApi = {
+  /** Returns open AML flags for the authenticated merchant account. */
+  listOpen: (config?: AxiosRequestConfig) =>
+    api.get<AmlFlagListResponse>('/aml/flags', {
+      ...config,
+      params: { status: 'open', limit: 1 },
+    }),
 };
 
 export const paymentsApi = {
