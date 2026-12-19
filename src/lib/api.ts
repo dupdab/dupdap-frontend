@@ -217,6 +217,7 @@ export const paymentsApi = {
     return api.get<PaymentListResponse>(`/payments?${params.toString()}`, config);
   },
   get: (id: string) => api.get<Payment>(`/payments/${id}`),
+  cancel: (id: string) => api.post<Payment>(`/payments/${id}/cancel`),
   stats: (config?: AxiosRequestConfig) =>
     api.get<PaymentStats[]>('/payments/stats', config),
   topMerchants: (range?: string) =>
