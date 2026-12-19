@@ -12,6 +12,8 @@ interface ModalProps {
   children: ReactNode;
   testId?: string;
   contentClassName?: string;
+  /** Whether clicking/tapping the backdrop closes the modal. Defaults to true (#978). */
+  closeOnOutsideClick?: boolean;
 }
 
 /** Selector for all focusable elements, used by the focus trap. */
@@ -139,6 +141,7 @@ export default function Modal({
   children,
   testId,
   contentClassName,
+  closeOnOutsideClick = true,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   /** Stable identity for this dialog instance in the shared dialog stack. */
@@ -155,6 +158,7 @@ export default function Modal({
   };
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!closeOnOutsideClick) return;
     // Only close if both mousedown and click originated directly on the backdrop overlay,
     // avoiding accidental closures when dragging text selection outside the panel (#409).
     if (

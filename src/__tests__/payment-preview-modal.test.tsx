@@ -54,4 +54,37 @@ describe('PaymentPreviewModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /close/i }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('calls onClose when clicking outside the modal panel', () => {
+    const onClose = jest.fn();
+    render(
+      <PaymentPreviewModal
+        open
+        onClose={onClose}
+        amount={formValues.amount}
+        merchantName={formValues.merchantName}
+        paymentUrl={formValues.paymentUrl}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('payment-preview-overlay'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call onClose on outside click when closeOnOutsideClick is false', () => {
+    const onClose = jest.fn();
+    render(
+      <PaymentPreviewModal
+        open
+        onClose={onClose}
+        closeOnOutsideClick={false}
+        amount={formValues.amount}
+        merchantName={formValues.merchantName}
+        paymentUrl={formValues.paymentUrl}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('payment-preview-overlay'));
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });

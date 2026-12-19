@@ -1,14 +1,12 @@
 import React from 'react';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // Mock next/navigation so we can assert navigation attempts and control the router.
 const pushMock = vi.fn();
 const replaceMock = vi.fn();
 const backMock = vi.fn();
+let mockPathname = '/dashboard';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -18,13 +16,20 @@ vi.mock('next/navigation', () => ({
     prefetch: vi.fn(),
     refresh: vi.fn(),
   }),
-  usePathname: () => '/dashboard/notifications',
+  usePathname: () => mockPathname,
   useSearchParams: () => new URLSearchParams(),
 }));
 
 // The notifications preferences page is expected to expose unsaved-change
 // detection. Import it lazily so the mock above is applied first.
 import NotificationsPreferencesPage from '@/app/dashboard/notifications/page';
+import DashboardLayout from '@/app/dashboard/layout';
+
+const stubAuth = () => {
+  vi.mock('@/lib/auth', () => ({
+    useAuth: () => ({ user: { id: 'user-1', name: 'Test User' }, isLoading: false }),
+  }));
+};
 
 describe('Notifications preferences unsaved-changes flow', () => {
   beforeEach(() => {
@@ -155,5 +160,45 @@ describe('DashboardLayout — header quick-action menu (#1004)', () => {
 
     fireEvent.keyDown(items[1], { key: 'ArrowUp' });
     expect(items[0]).toHaveFocus();
+  });
+});
+
+describe('DashboardLayout — sidebar nav aria-current (#976)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPathname = '/dashboard';
+    stubAuth();
+  });
+
+  afterEach(cleanup);
+
+  const renderDashboard = () => {
+    render(
+      <DashboardLayout>
+        <div data-testid="child-content">Content</div>
+      </DashboardLayout>
+    );
+  };
+
+  it('marks the active sidebar nav link with aria-current="page"', () => {
+    renderDashboard();
+    const nav = screen.getByRole('navigation');
+    const links = Array.from(nav.querySelectorAll('a'));
+    const activeLinks = links.filter((link) => link.getAttribute('aria-current') === 'page');
+
+    expect(activeLinks).toHaveLength(1);
+    expect(activeLinks[0]).toHaveAttribute('href', '/dashboard');
+  });
+
+  it('does not set aria-current on inactive sidebar nav links', () => {
+    renderDashboard();
+    const nav = screen.getByRole('navigation');
+    const links = Array.from(nav.querySelectorAll('a'));
+    const inactiveLinks = links.filter((link) => link.getAttribute('href') !== '/dashboard');
+
+    expect(inactiveLinks.length).toBeGreaterThan(0);
+    inactiveLinks.forEach((link) => {
+      expect(link).not.toHaveAttribute('aria-current');
+    });
   });
 });

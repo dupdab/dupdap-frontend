@@ -13,6 +13,10 @@
  * The layout checks Zustand auth state on mount and redirects to
  * /auth/login when no token exists.
  *
+ * Issue #976: the active dashboard sidebar nav link must expose
+ * aria-current='page' so screen reader users can determine the current page,
+ * and no other nav links should carry aria-current.
+ *
  * Issue #1002: mobile dashboard must expose a bottom navigation bar with
  * Overview, Payments, Settlements and Settings, highlighting the active tab
  * while keeping the sidebar drawer available for less-common items.
@@ -59,10 +63,16 @@ vi.mock('next/link', () => ({
   default: ({
     children,
     href,
+    ...rest
   }: {
     children: React.ReactNode;
     href: string;
-  }) => <a href={href}>{children}</a>,
+    [key: string]: unknown;
+  }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
 }));
 
 // We control useAuthStore by mocking the whole store module
@@ -245,119 +255,35 @@ describe('DashboardLayout — auth guards and hydration', () => {
     expect(mockPush).toHaveBeenCalledWith('/auth/login?next=%2Fdashboard');
   });
 
-    const bottomNav = screen.getByRole('navigation', { name: /mobile/i });
-    expect(bottomNav).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /overview/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /payments/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /settlements/i })).toBeInTheDocument();
-
-    render(
-      <DashboardLayout>
-        <div data-testid="child-content">Dashboard Content</div>
-      </DashboardLayout>
-    );
-
-    const bottomNav = screen.getByRole('navigation', { name: /mobile/i });
-    expect(bottomNav).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /overview/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /payments/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /settlements/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /settings/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /payments/i })).toHaveAttribute(
-      'aria-current',
-      'page'
-    );
-  });
-
-  it('[header] exposes a keyboard-accessible quick-action menu with common tasks', () => {
-    // Issue #1004: the dashboard header must offer a quick-action menu so
-    // common tasks do not require full navigation.
-    stubAuth({ token: 'valid-token', merchant: MOCK_MERCHANT, hasHydrated: true });
-
-    render(
-      <DashboardLayout>
-        <div data-testid="child-content">Dashboard Content</div>
-      </DashboardLayout>
-    );
-
-    const trigger = screen.getByRole('button', { name: /quick actions/i });
-    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
-
-    // Open with keyboard (Enter)
-    trigger.focus();
-    fireEvent.keyDown(trigger, { key: 'Enter' });
-    expect(trigger).toHaveAttribute('aria-ex
-
-    render(
-      <DashboardLayout>
-        <div data-testid="child-content">Dashboard Content</div>
-      </DashboardLayout>
-    );
-
-    const trigger = screen.getByRole('button', { name: /quick actions/i });
-    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
-
-    // Open with keyboard (Enter)
-    trigger.focus();
-    fireEvent.keyDown(trigger, { key: 'Enter' });
-    expect(trigger).toHaveAttribute('aria-expanded', 'true');
-
-    const menu = screen.getByRole('menu');
-    expect(menu).toBeInTheDocument();
-
-    const items = screen.getAllByRole('menuitem');
-    expect(items.map((item) => item.textContent)).toEqual([
-      'Create payment',
-      'Copy payment link',
-      'View latest settlement',
-    ]);
-
-    // Arrow-key navigation moves focus between items
-    fireEvent.keyDown(menu, { key: 'ArrowDown' });
-    expect(items[0]).toHaveFocus();
-    fireEvent.keyDown(menu, { key: 'ArrowDown' });
-    expect(items[1]).toHaveFocus();
-    fireEvent.keyDown(menu, { key: 'ArrowUp' });
-    expect(items[0]).toHaveFocus();
-
-    // Escape closes the menu and returns focus to the trigger
-    fireEvent.keyDown(menu, { key: 'Escape' });
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
-
-    // Issue #402: must not render a blank frame while redirect is pending.
-    expect(container.firstChild).not.toBeNull();
-    expect(screen.getByRole('status')).toBeInTheDocument();
-    expect(screen.queryByTestId('admin-child')).not.toBeInTheDocument();
-
-    await act(async () => {
-      vi.runAllTimers();
-    });
-
-    expect(mockPush).toHaveBeenCalledWith('/dashboard');
-  });
-});
-
-describe('DashboardOverviewPage — stat card values (Issue #992)', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockPathname.mockReturnValue('/dashboard');
+  it('[issue #976] marks only the active sidebar nav link with aria-current="page"', () => {
+    mockPathname.mockReturnValue('/dashboard/payments');
     stubAuth({
       token: 'valid-token',
       merchant: MOCK_MERCHANT,
       hasHydrated: true,
     });
-  });
 
-  afterEach(() => {
-    cleanup();
-  });
+    render(
+      <DashboardLayout>
+        <div data-testid="child-content">Dashboard Content</div>
+      </DashboardLayout>
+    );
 
-  it('renders the overview page', () => {
-    render(<DashboardOverviewPage />);
-    expect(screen.getByTestId('child-content')).toBeInTheDocument();
+    const nav = screen.getByRole('navigation');
+    const links = Array.from(nav.querySelectorAll('a'));
+    const currentLinks = links.filter(
+      (link) => link.getAttribute('aria-current') === 'page'
+    );
+
+    // Exactly one link — the active one — should carry aria-current="page".
+    expect(currentLinks).toHaveLength(1);
+    expect(currentLinks[0]).toHaveAttribute('href', '/dashboard/payments');
+
+    // No other nav link should have aria-current.
+    links
+      .filter((link) => link !== currentLinks[0])
+      .forEach((link) => {
+        expect(link).not.toHaveAttribute('aria-current');
+      });
   });
 });
