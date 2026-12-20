@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useRef, useState } from "react";
 
 type ExportJobStatus = "pending" | "processing" | "ready" | "failed";
@@ -31,7 +33,7 @@ export default function SettlementExportPage() {
 
   const pollJob = async (jobId: string) => {
     try {
-      const res = await fetch(`/api/settlements/export/${jobId}`);
+      const res = await fetch(`/settlements/export/status/${jobId}`);
       if (!res.ok) {
         throw new Error("Failed to check export status");
       }
@@ -78,8 +80,8 @@ export default function SettlementExportPage() {
     }
   };
 
-  const isInProgress =
-    job?.status === "pending" || job?.status === "processing";
+  const isInProgress = job?.status === "pending" || job?.status === "processing";
+  const progress = typeof job?.progress === "number" ? Math.max(0, Math.min(100, job.progress)) : null;
 
   return (
     <div className="p-6">
@@ -101,21 +103,36 @@ export default function SettlementExportPage() {
       )}
 
       {isInProgress && (
-        <div className="mt-4" role="status" aria-live="polite">
-          <p>Export in progress...</p>
-          {typeof job?.progress === "number" && (
-            <p>Progress: {job.progress}%</p>
-          )}
+        <div className="mt-4" role="status" aria-live="polite" aria-label="Export in progress">
+          <div className="flex items-center gap-3">
+            <span
+              className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent"
+              aria-hidden="true"
+            />
+            <p className="text-sm text-gray-700">
+              Generating export{progress !== null ? ` (${progress}%)` : "…"}
+            </p>
+          </div>
+          <div className="mt-3 h-2 w-full max-w-md overflow-hidden rounded bg-gray-200">
+            <div
+              className="h-full rounded bg-blue-600 transition-all"
+              style={{ width: `${progress ?? 10}%` }}
+              aria-hidden="true"
+            />
+          </div>
+          <span className="sr-only">
+            {progress !== null ? `Export progress ${progress} percent` : "Export in progress"}
+          </span>
         </div>
       )}
 
       {job?.status === "ready" && job.downloadUrl && (
         <div className="mt-4">
-          <p>Your export is ready.</p>
+          <p className="text-sm text-gray-700">Your export is ready.</p>
           <a
             href={job.downloadUrl}
             download
-            className="text-blue-600 underline"
+            className="mt-2 inline-flex rounded bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700"
           >
             Download export
           </a>
