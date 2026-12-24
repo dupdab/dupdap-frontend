@@ -1,4 +1,9 @@
-export type PaymentStatus = 'PENDING' | 'EXPIRED' | 'CONFIRMED' | 'SETTLED';
+export type PaymentStatus =
+  | 'PENDING'
+  | 'EXPIRED'
+  | 'CONFIRMED'
+  | 'SETTLED'
+  | 'PARTIALLY_REFUNDED';
 
 export interface StatusColor {
   badge: string;
@@ -11,6 +16,7 @@ export interface StatusColor {
  * EXPIRED: grey (closed, no action)
  * CONFIRMED: blue (in progress)
  * SETTLED: green (complete)
+ * PARTIALLY_REFUNDED: orange (partial return)
  */
 export const PAYMENT_STATUS_COLORS: Record<PaymentStatus, StatusColor> = {
   PENDING: {
@@ -28,6 +34,10 @@ export const PAYMENT_STATUS_COLORS: Record<PaymentStatus, StatusColor> = {
   SETTLED: {
     badge: 'bg-green-100 text-green-800 border-green-300',
     label: 'Settled',
+  },
+  PARTIALLY_REFUNDED: {
+    badge: 'bg-orange-100 text-orange-800 border-orange-300',
+    label: 'Partially refunded',
   },
 };
 

@@ -9,7 +9,8 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { merchantsApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/errors';
 import toast from '@/lib/toast';
-import type { NotificationPreferences } from '@/lib/types';
+import { formatDate } from '@/lib/utils';
+import type { Merchant, NotificationPreferences } from '@/lib/types';
 
 /* ── Constants ─────────────────────────────────────────────────────────── */
 
@@ -152,6 +153,8 @@ export default function SettingsPage() {
   const [generatedKey, setGeneratedKey] = useState<string | null>(null);
   const [keyMasked, setKeyMasked] = useState(false);
   const [keyCopied, setKeyCopied] = useState(false);
+  const [apiKeyCreatedAt, setApiKeyCreatedAt] = useState<string | null>(null);
+  const [apiKeyLastUsedAt, setApiKeyLastUsedAt] = useState<string | null>(null);
 
   /* ── Notification preferences state ──────────────────────────────────── */
   const [notificationPrefs, setNotificationPrefs] =
@@ -195,6 +198,12 @@ export default function SettingsPage() {
         const scopes = data.apiKeyScopes ?? [];
         setProfileScopes(scopes);
         setSelectedScopes(scopes);
+        const profile = data as Merchant & {
+          apiKeyCreatedAt?: string | null;
+          apiKeyLastUsedAt?: string | null;
+        };
+        setApiKeyCreatedAt(profile.apiKeyCreatedAt ?? null);
+        setApiKeyLastUsedAt(profile.apiKeyLastUsedAt ?? null);
       })
       .catch((err) => {
         toast.error(getErrorMessage(err) ?? 'Failed to load profile');
@@ -308,6 +317,11 @@ export default function SettingsPage() {
       // Show the full key once, immediately after generation (#789).
       setKeyMasked(false);
       setKeyCopied(false);
+      const meta = data as { apiKeyCreatedAt?: string; createdAt?: string };
+      setApiKeyCreatedAt(
+        meta.apiKeyCreatedAt ?? meta.createdAt ?? new Date().toISOString()
+      );
+      setApiKeyLastUsedAt(null);
     } catch (err) {
       toast.error(getErrorMessage(err) ?? 'Failed to generate API key');
     } finally {
@@ -359,6 +373,13 @@ export default function SettingsPage() {
       ? maskApiKey(generatedKey)
       : generatedKey
     : null;
+  const apiKeyAgeDays = apiKeyCreatedAt
+    ? Math.floor(
+        (Date.now() - new Date(apiKeyCreatedAt).getTime()) /
+          (1000 * 60 * 60 * 24)
+      )
+    : null;
+  const showRotationReminder = apiKeyAgeDays !== null && apiKeyAgeDays >= 90;
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
@@ -617,6 +638,31 @@ export default function SettingsPage() {
         <p className="mt-1 text-sm text-gray-500">
           Generate a new API key. Existing keys are not revoked.
         </p>
+
+        <dl className="mt-4 space-y-2 text-sm">
+          <div className="flex gap-2">
+            <dt className="text-gray-500 dark:text-gray-400">Key created:</dt>
+            <dd className="text-gray-900 dark:text-gray-100">
+              {apiKeyCreatedAt ? formatDate(apiKeyCreatedAt) : '—'}
+            </dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="text-gray-500 dark:text-gray-400">Last used:</dt>
+            <dd className="text-gray-900 dark:text-gray-100">
+              {apiKeyLastUsedAt ? formatDate(apiKeyLastUsedAt) : 'Never'}
+            </dd>
+          </div>
+        </dl>
+
+        {showRotationReminder && (
+          <p
+            className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+            role="status"
+          >
+            This API key is {apiKeyAgeDays} days old. Rotate it if it is older
+            than 90 days.
+          </p>
+        )}
 
         <div className="mt-4">
           <button

@@ -31,6 +31,8 @@ export interface Merchant {
   bankCode?: string;
   bankName?: string;
   apiKeyScopes?: string[];
+  apiKeyCreatedAt?: string | null;
+  apiKeyLastUsedAt?: string | null;
   /** 'sandbox' when the merchant is using test mode. */
   mode?: string;
   environment?: string;
