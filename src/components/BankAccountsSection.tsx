@@ -188,7 +188,7 @@ export default function BankAccountsSection() {
         message="Are you sure you want to remove this bank account? This cannot be undone."
         confirmLabel="Remove"
         loading={removing}
-        destructive
+        variant="destructive"
       />
     </div>
   );

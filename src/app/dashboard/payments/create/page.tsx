@@ -1,9 +1,4 @@
-'use client';
-
-import { useState } from 'react';
-
-const MIN_AMOUNT = 0.01;
-const MAX_AMOUNT = 1000000;
+import { redirect } from 'next/navigation';
 
 export default function CreatePaymentPage() {
   const [amount, setAmount] = useState('');
@@ -12,6 +7,14 @@ export default function CreatePaymentPage() {
   function validateAmount(value: string): string | null {
     if (value.trim() === '') {
       return 'Amount is required.';
+    }
+    const trimmed = value.trim();
+    if (!/^-?\d+(\.\d+)?$/.test(trimmed)) {
+      return 'Amount must be a number.';
+    }
+    const [, decimals = ''] = trimmed.split('.');
+    if (decimals.length > 2) {
+      return 'Maximum 2 decimal places';
     }
     const parsed = Number(value);
     if (!Number.isFinite(parsed)) {
@@ -28,6 +31,11 @@ export default function CreatePaymentPage() {
 
   function handleAmountChange(event: React.ChangeEvent<HTMLInputElement>) {
     const value = event.target.value;
+    const [, decimals = ''] = value.split('.');
+    if (decimals.length > 2) {
+      setAmountError('Maximum 2 decimal places');
+      return; // block input of more than 2 decimal places
+    }
     setAmount(value);
     setAmountError(validateAmount(value));
   }

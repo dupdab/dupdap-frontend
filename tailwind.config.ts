@@ -47,6 +47,16 @@ const config: Config = {
           950: '#422006',
         },
       },
+      keyframes: {
+        skeleton: {
+          '0%, 100%': { opacity: '1' },
+          '50%': { opacity: '0.5' },
+        },
+      },
+      animation: {
+        // Shared skeleton pulse duration so all placeholders animate in sync (#965).
+        skeleton: 'skeleton 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+      },
     },
   },
   plugins: [],

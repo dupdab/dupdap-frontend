@@ -17,6 +17,12 @@ describe('Skeleton', () => {
 
     expect(document.querySelector('.custom-skeleton')).not.toBeNull();
   });
+
+  it('uses the shared skeleton animation token', () => {
+    const { container } = render(<Skeleton />);
+    const skeleton = container.firstElementChild as HTMLElement;
+    expect(skeleton.className).toContain('animate-skeleton');
+  });
 });
 
 describe('SkeletonList', () => {

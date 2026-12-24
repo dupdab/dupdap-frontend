@@ -1,6 +1,6 @@
 import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import React from 'react';
+import React, { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FormField } from './FormField';
@@ -64,5 +64,15 @@ describe('FormField component', () => {
 
     expect(label.className).toContain('label');
     expect(input.className).toContain('input');
+  });
+
+
+  it('forwards ref to the underlying input element', () => {
+    const ref = createRef<HTMLInputElement>();
+
+    render(<FormField label="Email" ref={ref} />);
+
+    expect(ref.current).toBeInstanceOf(HTMLInputElement);
+    expect(ref.current).toBe(screen.getByLabelText('Email'));
   });
 });

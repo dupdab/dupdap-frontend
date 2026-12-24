@@ -42,3 +42,9 @@ export const Expired: Story = {
     status: 'expired',
   },
 };
+
+export const PartiallyRefunded: Story = {
+  args: {
+    status: 'partially_refunded',
+  },
+};

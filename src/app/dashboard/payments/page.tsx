@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { QrCode, Link2, Layers } from 'lucide-react';
+import Link from 'next/link';
+import { QrCode, Link2, Layers, Plus } from 'lucide-react';
 import { format } from 'date-fns';
 
 type PaymentOrigin = 'qr' | 'link' | 'batch';
@@ -119,20 +120,29 @@ export default function PaymentsPage() {
     <div className="p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Payments</h1>
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          disabled={exporting}
-          className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {exporting && (
-            <span
-              className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"
-              aria-hidden="true"
-            />
-          )}
-          {exporting ? 'Exporting…' : 'Export CSV'}
-        </button>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/dashboard/payments/new"
+            className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Create payment
+          </Link>
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={exporting}
+            className="inline-flex items-center gap-2 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {exporting && (
+              <span
+                className="h-4 w-4 animate-spin rounded-full border-2 border-gray-400 border-t-transparent"
+                aria-hidden="true"
+              />
+            )}
+            {exporting ? 'Exporting…' : 'Export CSV'}
+          </button>
+        </div>
       </div>
 
       <div className="mb-4 flex flex-wrap gap-3">

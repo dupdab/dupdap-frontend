@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import type {
   ChangeEvent,
   FocusEvent,
@@ -28,6 +28,7 @@ interface CurrencyInputProps
   onValueChange?: (value: string) => void;
   currencySymbol?: string;
   hint?: ReactNode;
+  error?: string | null;
 }
 
 /**
@@ -41,6 +42,7 @@ export function CurrencyInput({
   onValueChange,
   currencySymbol = '$',
   hint,
+  error,
   id: idProp,
   name,
   ...rest
@@ -48,6 +50,9 @@ export function CurrencyInput({
   const generatedId = useId();
   const id = idProp ?? generatedId;
   const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const [decimalError, setDecimalError] = useState<string | null>(null);
+  const shownError = error ?? decimalError;
 
   const handleBlur = (event: FocusEvent<HTMLInputElement>) => {
     const formatted = formatCurrencyAmount(value);
@@ -80,19 +85,35 @@ export function CurrencyInput({
           inputMode="decimal"
           value={value}
           onChange={(event) => {
-            onValueChange?.(event.target.value);
+            const next = event.target.value;
+            const [, decimals = ''] = next.split('.');
+            if (decimals.length > 2) {
+              // Block input of more than 2 decimal places.
+              setDecimalError('Maximum 2 decimal places');
+              return;
+            }
+            if (decimalError) setDecimalError(null);
+            onValueChange?.(next);
             onChange?.(event);
           }}
           onBlur={handleBlur}
-          aria-describedby={hint ? hintId : rest['aria-describedby']}
+          aria-invalid={shownError ? true : undefined}
+          aria-describedby={
+            shownError ? errorId : hint ? hintId : rest['aria-describedby']
+          }
           className="input w-full rounded-md border border-gray-300 pl-7 pr-3 py-2 text-sm text-gray-900 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:bg-gray-100"
         />
       </div>
-      {hint && (
+      {shownError ? (
+        <p id={errorId} className="text-xs text-red-600" role="alert">
+          {shownError}
+        </p>
+      ) : null}
+      {hint && !shownError ? (
         <p id={hintId} className="text-xs text-gray-500">
           {hint}
         </p>
-      )}
+      ) : null}
     </div>
   );
 }
