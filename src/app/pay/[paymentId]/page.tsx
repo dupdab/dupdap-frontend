@@ -28,6 +28,9 @@ import {
 } from '@/lib/utils';
 
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { ExpiredPaymentExplanation } from '@/components/payment/ExpiredPaymentExplanation';
+import { PaymentTerminalState } from '@/components/payment/PaymentTerminalState';
+import { PaymentStepIndicator } from '@/components/payment/PaymentStepIndicator';
 
 const STATUS_ICONS: Record<string, React.ReactNode> = {
   pending: <Clock className="w-8 h-8 text-yellow-500" />,
@@ -174,7 +177,12 @@ function QrSubtree({
           role="img"
           aria-label="Stellar payment QR code — scan with your wallet app"
         >
-          <QRCodeSVG value={stellarUri} size={160} aria-hidden="true" />
+          <QRCodeSVG
+            value={stellarUri}
+            size={300}
+            className="h-auto w-full max-w-[300px] sm:max-w-[256px]"
+            aria-hidden="true"
+          />
         </div>
       </div>
       <p className="text-center text-xs text-gray-600 mb-4 break-words">
@@ -391,9 +399,7 @@ function ExpiredState({ payment }: ExpiredStateProps) {
       <h2 className="text-lg font-bold text-gray-900 mb-2">
         This payment has expired
       </h2>
-      <p className="text-sm text-gray-500 mb-4">
-        The payment window has closed and this request is no longer valid.
-      </p>
+      <ExpiredPaymentExplanation payment={payment} />
       {(payment.merchantName || payment.merchantEmail) && (
         <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm mb-4">
           {payment.merchantName && (
@@ -980,6 +986,8 @@ function PayPageContent({ paymentId }: { paymentId: string }) {
             />
           )}
 
+          <PaymentStepIndicator status={payment.status} />
+
           {isSettled ? (
             <>
               <SuccessAnimation show={isSettled} />
@@ -1110,6 +1118,8 @@ function PayPageContent({ paymentId }: { paymentId: string }) {
                 </>
               )}
             </>
+          ) : payment.status === 'cancelled' ? (
+            <PaymentTerminalState payment={payment} />
           ) : (
             <div className="text-center py-6">
               {STATUS_ICONS[payment.status] ?? DEFAULT_STATUS_ICON}
