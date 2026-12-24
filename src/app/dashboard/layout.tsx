@@ -16,6 +16,8 @@ import {
   Shield,
   PlayCircle,
   Plus,
+  Scale,
+  Repeat,
 } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
 import { isAdmin } from '@/lib/auth';
@@ -198,6 +200,8 @@ export default function DashboardLayout({
       exact: true,
     },
     { href: '/dashboard/payments', label: t('nav.payments'), icon: CreditCard },
+    { href: '/dashboard/disputes', label: 'Disputes', icon: Scale },
+    { href: '/dashboard/recurring', label: 'Recurring', icon: Repeat },
     {
       href: '/dashboard/settlements',
       label: t('nav.settlements'),

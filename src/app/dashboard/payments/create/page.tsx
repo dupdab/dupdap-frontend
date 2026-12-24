@@ -1,9 +1,4 @@
-'use client';
-
-import { useState } from 'react';
-
-const MIN_AMOUNT = 0.01;
-const MAX_AMOUNT = 1000000;
+import { redirect } from 'next/navigation';
 
 export default function CreatePaymentPage() {
   const [amount, setAmount] = useState('');
