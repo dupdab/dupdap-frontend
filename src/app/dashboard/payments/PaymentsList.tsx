@@ -11,6 +11,7 @@ import { paymentsApi } from '@/lib/api';
 import type { PaymentStats } from '@/lib/types';
 
 import StatusPieChart from '../analytics/StatusPieChart';
+import { CustomerEmailCell } from './CustomerEmailCell';
 
 const PAGE_SIZE = 20;
 
@@ -34,6 +35,7 @@ interface Payment {
   currency: string;
   status: string;
   createdAt: string;
+  customerEmail?: string;
 }
 
 interface PaymentsResponse {
@@ -173,6 +175,7 @@ export default function PaymentsList() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [showEmail, setShowEmail] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [stats, setStats] = useState<PaymentStats[]>([]);
@@ -514,6 +517,15 @@ export default function PaymentsList() {
             />
             Select all
           </label>
+          <label className="flex items-center gap-2 text-sm text-gray-700">
+            <input
+              type="checkbox"
+              checked={showEmail}
+              onChange={() => setShowEmail((v) => !v)}
+              aria-label="Toggle customer email column"
+            />
+            Customer email
+          </label>
         <ul className="divide-y divide-gray-200">
           {payments.map((payment) => (
             <li key={payment.id} className="flex items-center justify-between py-3">
@@ -532,6 +544,7 @@ export default function PaymentsList() {
               <span className="text-sm text-gray-700">
                 {payment.amount} {payment.currency}
               </span>
+              {showEmail && <CustomerEmailCell email={payment.customerEmail} />}
               <span className="text-sm text-gray-500">{payment.status}</span>
             </li>
           ))}
