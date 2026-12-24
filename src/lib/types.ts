@@ -31,6 +31,8 @@ export interface Merchant {
   bankCode?: string;
   bankName?: string;
   apiKeyScopes?: string[];
+  apiKeyCreatedAt?: string | null;
+  apiKeyLastUsedAt?: string | null;
   /** 'sandbox' when the merchant is using test mode. */
   mode?: string;
   environment?: string;
@@ -80,6 +82,8 @@ export interface Payment {
   expiryMinutes?: number;
   merchantName?: string;
   merchantEmail?: string;
+  /** Merchant's main website, if set in the merchant profile. */
+  merchantWebsite?: string;
   /** Stellar transaction hash of the payment that settled this request. */
   transactionHash?: string;
   /** Alias some API responses use for `transactionHash`. */
@@ -96,6 +100,20 @@ export interface PaymentListResponse {
   payments: Payment[];
   total: number;
 }
+
+export interface AmlFlag {
+  id: string;
+  paymentId: string;
+  status: 'open' | 'closed' | string;
+  reason?: string;
+  createdAt?: string;
+}
+
+export interface AmlFlagListResponse {
+  flags: AmlFlag[];
+  total?: number;
+}
+
 
 export interface SettlementPayment {
   id: string;

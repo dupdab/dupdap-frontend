@@ -117,6 +117,7 @@ function Calendar({
         month={month}
         onMonthChange={setMonth}
         {...props}
+        weekStartsOn={1}
       />
     </div>
   )

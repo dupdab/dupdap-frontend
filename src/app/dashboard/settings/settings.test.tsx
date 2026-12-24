@@ -414,6 +414,48 @@ describe('SettingsPage — API key generation', () => {
   });
 });
 
+
+describe('SettingsPage — API key metadata (#949)', () => {
+  beforeEach(() => {
+    mockProfile.mockResolvedValue({
+      data: {
+        ...profileData,
+        apiKeyCreatedAt: '2026-01-01T10:00:00.000Z',
+        apiKeyLastUsedAt: '2026-03-15T12:30:00.000Z',
+      },
+    });
+    mockUpdate.mockResolvedValue({});
+    mockGenerateApiKey.mockResolvedValue({ data: { apiKey: 'sk_live_new' } });
+  });
+
+  it('renders API key creation and last-used dates', async () => {
+    render(<SettingsPage />);
+    await waitFor(() => expect(mockProfile).toHaveBeenCalled());;
+
+    expect(screen.getByText('Key created:')).toBeInTheDocument();
+    expect(screen.getByText('Last used:')).toBeInTheDocument();
+    // formatted by formatDate (en-US locale in tests/jsdom)
+    expect(screen.getByText(/Jan/)).toBeInTheDocument();
+    expect(screen.getByText(/Mar/)).toBeInTheDocument();
+  });
+
+  it('shows a rotation reminder when key is older than 90 days', async () => {
+    render(<SettingsPage />);
+    await waitFor(() => expect(mockProfile).toHaveBeenCalled());;
+
+    expect(screen.getByText(/Rotate it if it is older than 90 days/i)).toBeInTheDocument();
+  });
+
+  it('shows "Never" when key has no last-used date', async () => {
+    mockProfile.mockResolvedValue({
+      data: { ...profileData, apiKeyCreatedAt: '2026-01-01T10:00:00.000Z', apiKeyLastUsedAt: null },
+    });
+    render(<SettingsPage />);
+    await waitFor(() => expect(mockProfile).toHaveBeenCalled());;
+
+    expect(screen.getByText('Never')).toBeInTheDocument();
+  });
+});
 describe('SettingsPage — undismissed API key navigation guard (#336)', () => {
   const generatedKey = 'sk_live_abcdefghijklmnop';
 

@@ -17,7 +17,7 @@ import {
 
 import { MerchantOnboardingChecklist } from '@/components/MerchantOnboardingChecklist';
 import { Skeleton, SkeletonList } from '@/components/Skeleton';
-import { paymentsApi } from '@/lib/api';
+import { amlApi, paymentsApi } from '@/lib/api';
 import { aggregatePaymentStats } from '@/lib/dashboard-stats';
 import { useLocale } from '@/lib/locale';
 import { useAuthStore } from '@/lib/store';
@@ -96,7 +96,7 @@ export default function DashboardPage() {
   // and passes an AbortSignal that cancels the request on unmount/navigation.
   // #983: fetch payments, stats, and settlements in parallel via useQueries so
   // the overview TTFB is the slowest request instead of the sum of all three.
-  const [paymentsQuery, statsQuery, settlementsQuery] = useQueries({
+  const [paymentsQuery, statsQuery, settlementsQuery, amlFlagsQuery] = useQueries({
     queries: [
       {
         queryKey: ['payments', 'list', 1, 5],
@@ -110,11 +110,17 @@ export default function DashboardPage() {
         queryKey: ['settlements', 'summary'],
         queryFn: ({ signal }) => paymentsApi.settlementsSummary({ signal }),
       },
+      {
+        queryKey: ['aml', 'flags', 'open'],
+        queryFn: ({ signal }) => amlApi.listOpen({ signal }),
+      },
     ],
   });
 
   const payments: Payment[] = paymentsQuery.data?.data.payments ?? [];
   const stats: PaymentStats[] = statsQuery.data?.data ?? [];
+  const openAmlFlags = amlFlagsQuery.data?.data.flags ?? [];
+  const firstOpenAmlFlag = openAmlFlags[0];
   const loading =
     paymentsQuery.isLoading || statsQuery.isLoading || settlementsQuery.isLoading;
   const error =
@@ -184,6 +190,24 @@ export default function DashboardPage() {
           Create payment
         </Link>
       </div>
+
+      {firstOpenAmlFlag && (
+        <div
+          className="mb-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          role="status"
+          data-testid="aml-flag-banner"
+        >
+          <p>
+            One or more payments are under review. Contact support.{' '}
+            <Link
+              href={`/dashboard/payments/${firstOpenAmlFlag.paymentId}`}
+              className="font-medium underline"
+            >
+              View payment details
+            </Link>
+          </p>
+        </div>
+      )}
 
       <MerchantOnboardingChecklist
         paymentCount={paymentsQuery.data?.data.total}

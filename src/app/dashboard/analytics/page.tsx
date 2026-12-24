@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Skeleton, SkeletonTableRows } from '@/components/Skeleton';
 import { analyticsApi, paymentsApi } from '@/lib/api';
+import { todayRanges } from '@/lib/analytics-range';
 import { percentChange } from '@/lib/dashboard-stats';
 import type { PaymentStats } from '@/lib/types';
 import { formatUsd } from '@/lib/utils';
@@ -92,6 +93,7 @@ const PERIOD_DAYS: Record<Exclude<Period, 'custom'>, number> = {
 function periodRanges(period: Exclude<Period, 'custom'>) {
   const days = PERIOD_DAYS[period];
   const now = Date.now();
+  if (period === 'today') return todayRanges(now);
   const dayMs = 24 * 60 * 60 * 1000;
   const iso = (ms: number) => new Date(ms).toISOString();
   return {
@@ -157,6 +159,7 @@ export default function AnalyticsPage() {
   const [compare, setCompare] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [topMerchants, setTopMerchants] = useState<TopMerchant[]>([]);
   const [topLoading, setTopLoading] = useState(true);
   const [topError, setTopError] = useState('');
@@ -246,6 +249,7 @@ export default function AnalyticsPage() {
           setError('');
           setStats(data);
           setPrevStats(previousData);
+          setLastUpdated(new Date());
         })
         .catch(() => setError("Couldn't load analytics."))
         .finally(() => setLoading(false));
@@ -345,6 +349,11 @@ export default function AnalyticsPage() {
         <p className="text-sm text-gray-500 mt-1">
           Payment volume and status breakdown
         </p>
+        {lastUpdated ? (
+          <p className="text-xs text-gray-400 mt-1" data-testid="analytics-last-updated">
+            Last updated {lastUpdated.toLocaleTimeString()}
+          </p>
+        ) : null}
       </div>
 
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

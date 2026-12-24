@@ -11,6 +11,10 @@ vi.mock('@/lib/api', () => ({
   paymentsApi: {
     list: vi.fn(),
     stats: vi.fn(),
+    settlementsSummary: vi.fn().mockResolvedValue({ data: { count: 0, totalUsd: 0 } }),
+  },
+  amlApi: {
+    listOpen: vi.fn().mockResolvedValue({ data: { flags: [] } }),
   },
   merchantsApi: {
     getProfile: vi

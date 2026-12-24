@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { forwardRef, useId } from 'react';
 
 // ---------------------------------------------------------------------------
 // FormField — a labelled form control that generates its own accessible id
@@ -53,99 +53,108 @@ const baseInputClasses =
 const errorInputClasses =
   'border-red-500 focus-visible:ring-red-500 focus-visible:border-red-500';
 
-export function FormField({
-  label,
-  id: idProp,
-  name,
-  type = 'text',
-  value,
-  onChange,
-  error,
-  required = false,
-  placeholder,
-  disabled = false,
-  hint,
-  as = 'input',
-  rows = 3,
-  options,
-  className,
-  ...rest
-}: FormFieldProps) {
-  const generatedId = useId();
-  const fieldId = idProp ?? generatedId;
-  const errorId = `${fieldId}-error`;
-  const inputClasses = `${baseInputClasses}${error ? ` ${errorInputClasses}` : ''}`;
+export const FormField = forwardRef<HTMLInputElement, FormFieldProps>(
+  function FormField(
+    {
+      label,
+      id: idProp,
+      name,
+      type = 'text',
+      value,
+      onChange,
+      error,
+      required = false,
+      placeholder,
+      disabled = false,
+      hint,
+      as = 'input',
+      rows = 3,
+      options,
+      className,
+      ...rest
+    },
+    ref
+  ) {
+    const generatedId = useId();
+    const fieldId = idProp ?? generatedId;
+    const errorId = `${fieldId}-error`;
+    const inputClasses = `${baseInputClasses}${error ? ` ${errorInputClasses}` : ''}`;
 
-  return (
-    <div className={`flex flex-col gap-1${className ? ` ${className}` : ''}`}>
-      <label
-        htmlFor={fieldId}
-        className="label text-sm font-medium text-gray-700"
-      >
-        {label}
-        {required && (
-          <span className="ml-1 text-red-500" aria-hidden="true">
-            *
-          </span>
-        )}
-      </label>
-
-      {as === 'textarea' ? (
-        <textarea
-          id={fieldId}
-          name={name}
-          value={value}
-          onChange={onChange as React.ChangeEventHandler<HTMLTextAreaElement>}
-          placeholder={placeholder}
-          required={required}
-          disabled={disabled}
-          rows={rows}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
-          className={inputClasses}
-          {...(rest as React.TextareaHTMLAttributes<HTMLTextAreaElement>)}
-        />
-      ) : as === 'select' ? (
-        <select
-          id={fieldId}
-          name={name}
-          value={value}
-          onChange={onChange as React.ChangeEventHandler<HTMLSelectElement>}
-          required={required}
-          disabled={disabled}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
-          className={inputClasses}
-          {...(rest as React.SelectHTMLAttributes<HTMLSelectElement>)}
+    return (
+      <div className={`flex flex-col gap-1${className ? ` ${className}` : ''}`}>
+        <label
+          htmlFor={fieldId}
+          className="label text-sm font-medium text-gray-700"
         >
-          {placeholder && (
-            <option value="" disabled>
-              {placeholder}
-            </option>
+          {label}
+          {required && (
+            <span className="ml-1 text-red-500" aria-hidden="true">
+              *
+            </span>
           )}
-          {options?.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <input
-          id={fieldId}
-          name={name}
-          type={type}
-          value={value}
-          onChange={onChange as React.ChangeEventHandler<HTMLInputElement>}
-          placeholder={placeholder}
-          required={required}
-          disabled={disabled}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
-          className={inputClasses}
-          {...rest}
-        />
+        </label>
+
+        {as === 'textarea' ? (
+          <textarea
+            id={fieldId}
+            name={name}
+            value={value}
+            onChange={onChange as React.ChangeEventHandler<HTMLTextAreaElement>}
+            placeholder={placeholder}
+            required={required}
+            disabled={disabled}
+            rows={rows}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            className={inputClasses}
+            {...(rest as React.TextareaHTMLAttributes<HTMLTextAreaElement>)}
+          />
+        ) : as === 'select' ? (
+          <select
+            id={fieldId}
+            name={name}
+            value={value}
+            onChange={onChange as React.ChangeEventHandler<HTMLSelectElement>}
+            required={required}
+            disabled={disabled}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            className={inputClasses}
+            {...(rest as React.SelectHTMLAttributes<HTMLSelectElement>)}
+          >
+            {placeholder && (
+              <option value="" disabled>
+                {placeholder}
+              </option>
+            )}
+            {options?.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            ref={ref}
+            id={fieldId}
+            name={name}
+            type={type}
+            value={value}
+            onChange={onChange as React.ChangeEventHandler<HTMLInputElement>}
+            placeholder={placeholder}
+            required={required}
+            disabled={disabled}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            className={inputClasses}
+            {...rest}
+          />
+        )}
+
+        {hint && <span className="text-xs text-gray-500">{hint}</span>}
+
         {error && (
-          <p id={errorId} className="text-xs text-red-500 mt-1">
+          <p id={errorId} className="text-sm text-red-600" role="alert">
             {error}
           </p>
         )}
@@ -154,18 +163,7 @@ export function FormField({
   }
 );
 
-      {hint && <span className="text-xs text-gray-500">{hint}</span>}
-
-      {hint}
-
-      {error && (
-        <p id={errorId} className="text-sm text-red-600" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
+FormField.displayName = 'FormField';
 
 // Keep the default export for any file that still imports it that way.
 export default FormField;

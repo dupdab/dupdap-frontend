@@ -2,7 +2,7 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import React, { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import Modal from '@/components/Modal';
+import Modal, { resetBodyScrollLock } from '@/components/Modal';
 
 function ModalTestHarness({ defaultOpen = true }: { defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -39,12 +39,14 @@ function ModalTestHarness({ defaultOpen = true }: { defaultOpen?: boolean }) {
 describe('Modal accessibility, focus trap & restore (#376)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    document.body.style.overflow = 'visible';
+    resetBodyScrollLock();
+    document.body.style.overflow = '';
   });
 
   afterEach(() => {
     cleanup();
-    document.body.style.overflow = 'visible';
+    resetBodyScrollLock();
+    document.body.style.overflow = '';
   });
 
   it('renders nothing when open is false', () => {
@@ -52,17 +54,25 @@ describe('Modal accessibility, focus trap & restore (#376)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('renders dialog and sets body overflow to hidden when open', () => {
+  it('renders dialog and toggles body overflow-hidden class when open', () => {
     render(<ModalTestHarness defaultOpen={true} />);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(document.body.style.overflow).toBe('hidden');
+    expect(document.body.classList.contains('overflow-hidden')).toBe(true);
   });
 
-  it('restores body overflow when closed', () => {
+  it('removes body overflow-hidden class and restores scroll position on close', () => {
+    const scrollTo = vi.fn();
+    Object.defineProperty(window, 'scrollY', { value: 240, writable: true, configurable: true });
+    Object.defineProperty(window, 'scrollTo', { value: scrollTo, writable: true, configurable: true });
+
     render(<ModalTestHarness defaultOpen={true} />);
+    expect(document.body.classList.contains('overflow-hidden')).toBe(true);
+
     const closeBtn = screen.getByLabelText('Close dialog');
     fireEvent.click(closeBtn);
-    expect(document.body.style.overflow).toBe('visible');
+
+    expect(document.body.classList.contains('overflow-hidden')).toBe(false);
+    expect(scrollTo).toHaveBeenCalledWith(0, 240);
   });
 
   it('moves focus into the dialog panel on open', () => {
