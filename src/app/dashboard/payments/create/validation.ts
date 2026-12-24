@@ -17,6 +17,15 @@ export function validateAmount(raw: string): AmountValidationResult {
     return { value: null, error: null };
   }
 
+  if (!/^-?\d+(\.\d+)?$/.test(trimmed)) {
+    return { value: null, error: 'Enter a valid number.' };
+  }
+
+  const [, decimals = ''] = trimmed.split('.');
+  if (decimals.length > 2) {
+    return { value: null, error: 'Maximum 2 decimal places' };
+  }
+
   const parsed = Number(trimmed);
 
   if (!Number.isFinite(parsed)) {

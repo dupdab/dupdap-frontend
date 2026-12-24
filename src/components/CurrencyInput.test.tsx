@@ -45,4 +45,15 @@ describe('CurrencyInput', () => {
     expect(formatCurrencyAmount('abc')).toBe('abc');
     expect(formatCurrencyAmount('12.5')).toBe('12.50');
   });
+
+  it('blocks input beyond 2 decimal places and shows inline error', async () => {
+    const user = userEvent.setup();
+    render(<ControlledCurrencyInput />);
+
+    const input = screen.getByLabelText('Amount (USD)') as HTMLInputElement;
+    await user.type(input, '25.123');
+
+    expect(input.value).toBe('25.12');
+    expect(screen.getByRole('alert')).toHaveTextContent('Maximum 2 decimal places');
+  });
 });
