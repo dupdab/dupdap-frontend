@@ -13,8 +13,10 @@ import { memo, useCallback, useEffect, useState } from 'react';
 
 import ConfirmDialog from '@/components/ConfirmDialog';
 import Modal from '@/components/Modal';
+import WebhookDeliveryRetryButton from '@/components/dashboard/WebhookDeliveryRetryButton';
 import { SkeletonList } from '@/components/Skeleton';
 import { webhooksApi } from '@/lib/api';
+import { isFailedDelivery } from '@/lib/api/webhook-replay';
 import { getErrorMessage } from '@/lib/errors';
 import toast from '@/lib/toast';
 import type { Webhook, WebhookDelivery } from '@/lib/types';
@@ -51,6 +53,7 @@ function WebhookDeliveriesPanel({ webhook }: { webhook: Webhook }) {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,7 +81,7 @@ function WebhookDeliveriesPanel({ webhook }: { webhook: Webhook }) {
     return () => {
       cancelled = true;
     };
-  }, [webhook.id, page]);
+  }, [webhook.id, page, reloadKey]);
 
   const totalPages = Math.max(1, Math.ceil(total / DELIVERIES_PAGE_SIZE));
 
@@ -102,7 +105,8 @@ function WebhookDeliveriesPanel({ webhook }: { webhook: Webhook }) {
                 <th scope="col" className="py-1 pr-3">Event</th>
                 <th scope="col" className="py-1 pr-3">HTTP status</th>
                 <th scope="col" className="py-1 pr-3">Response time</th>
-                <th scope="col" className="py-1">Response body</th>
+                <th scope="col" className="py-1 pr-3">Response body</th>
+                <th scope="col" className="py-1">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -118,8 +122,16 @@ function WebhookDeliveriesPanel({ webhook }: { webhook: Webhook }) {
                   <td className="py-1 pr-3 whitespace-nowrap">
                     {d.responseTimeMs === null ? '—' : `${d.responseTimeMs} ms`}
                   </td>
-                  <td className="py-1 font-mono break-all text-gray-600">
+                  <td className="py-1 pr-3 font-mono break-all text-gray-600">
                     {previewBody(d.responseBody)}
+                  </td>
+                  <td className="py-1">
+                    {isFailedDelivery(d.statusCode) ? (
+                      <WebhookDeliveryRetryButton
+                        deliveryId={d.id}
+                        onRetried={() => setReloadKey((k) => k + 1)}
+                      />
+                    ) : null}
                   </td>
                 </tr>
               ))}

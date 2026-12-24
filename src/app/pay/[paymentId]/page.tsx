@@ -18,6 +18,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { paymentsApi } from '@/lib/api';
+import { mergePolledPayment } from '@/lib/poll-payment-merge';
 import { isRateStale } from '@/lib/stale-rate';
 import type { Payment } from '@/lib/types';
 import {
@@ -753,7 +754,7 @@ function PayPageContent({ paymentId }: { paymentId: string }) {
           setPollWarning('');
           // Recovery: clear the degradation banner once the network is back.
           setNetworkDegraded(false);
-          setPayment(data);
+          setPayment((prev) => mergePolledPayment(prev, data));
           if (['settled', 'failed', 'expired'].includes(data.status)) {
             stopPolling();
             return;
