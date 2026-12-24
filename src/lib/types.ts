@@ -80,6 +80,8 @@ export interface Payment {
   expiryMinutes?: number;
   merchantName?: string;
   merchantEmail?: string;
+  /** Merchant's main website, if set in the merchant profile. */
+  merchantWebsite?: string;
   /** Stellar transaction hash of the payment that settled this request. */
   transactionHash?: string;
   /** Alias some API responses use for `transactionHash`. */
