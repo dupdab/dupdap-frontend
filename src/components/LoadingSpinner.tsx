@@ -19,6 +19,7 @@ export function LoadingSpinner({
     <div
       role="status"
       aria-live="polite"
+      aria-label={label}
       className={cn('inline-flex items-center justify-center gap-2', className)}
     >
       <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />

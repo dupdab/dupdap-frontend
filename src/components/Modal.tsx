@@ -47,6 +47,34 @@ export function isTopDialog(id: symbol) {
   return dialogStack.length > 0 && dialogStack[dialogStack.length - 1] === id;
 }
 
+let scrollLockCount = 0;
+let savedScrollY = 0;
+
+/** Lock body scroll and preserve scroll position (supports nested modals). */
+export function lockBodyScroll() {
+  if (scrollLockCount === 0) {
+    savedScrollY = window.scrollY;
+    document.body.classList.add('overflow-hidden');
+  }
+  scrollLockCount += 1;
+}
+
+/** Unlock body scroll and restore the scroll position when the last modal closes. */
+export function unlockBodyScroll() {
+  scrollLockCount = Math.max(0, scrollLockCount - 1);
+  if (scrollLockCount === 0) {
+    document.body.classList.remove('overflow-hidden');
+    window.scrollTo(0, savedScrollY);
+  }
+}
+
+/** @internal Reset scroll lock state (for tests). */
+export function resetBodyScrollLock() {
+  scrollLockCount = 0;
+  savedScrollY = 0;
+  document.body.classList.remove('overflow-hidden');
+}
+
 /**
  * Shared focus-trap / focus-restore logic used by Modal and ConfirmDialog (#314).
  *
@@ -71,9 +99,8 @@ export function useFocusTrap(
     // Save the currently-focused element so we can restore it on close.
     triggerRef.current = document.activeElement;
 
-    // Lock body scroll while the dialog is open, mirroring ConfirmDialog (#315).
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    // Lock body scroll while the dialog is open and restore position on close.
+    lockBodyScroll();
 
     // Move focus into the panel on open.
     panelRef.current?.focus();
@@ -125,7 +152,7 @@ export function useFocusTrap(
     return () => {
       document.removeEventListener('keydown', onKeyDown);
       popDialog(dialogId);
-      document.body.style.overflow = previousOverflow;
+      unlockBodyScroll();
       // Restore focus to the triggering element when the dialog closes.
       if (triggerRef.current instanceof HTMLElement) {
         triggerRef.current.focus();
