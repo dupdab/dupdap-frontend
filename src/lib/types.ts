@@ -101,6 +101,20 @@ export interface PaymentListResponse {
   total: number;
 }
 
+export interface AmlFlag {
+  id: string;
+  paymentId: string;
+  status: 'open' | 'closed' | string;
+  reason?: string;
+  createdAt?: string;
+}
+
+export interface AmlFlagListResponse {
+  flags: AmlFlag[];
+  total?: number;
+}
+
+
 export interface SettlementPayment {
   id: string;
   reference?: string;
