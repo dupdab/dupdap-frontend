@@ -71,6 +71,8 @@ export function usePaymentEvents(): void {
       );
       // Totals depend on the new status; refresh them from the API.
       void queryClient.invalidateQueries({ queryKey: ['payments', 'stats'] });
+      // Analytics metrics are derived from payment statuses; keep them fresh (#963).
+      void queryClient.invalidateQueries({ queryKey: ['analytics'] });
 
       toast.success(
         payment.reference

@@ -165,6 +165,7 @@ export default function DashboardLayout({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const { t } = useLocale();
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   // The admin authorization gate is shared with the admin layout so the
   // decision is made during render, not only by a redirect effect (#357).
@@ -175,6 +176,7 @@ export default function DashboardLayout({
   // and focus returns to the hamburger button on close (#356).
   const drawerRef = useFocusTrap<HTMLElement>(mobileNavOpen);
   const tutorialRef = useFocusTrap<HTMLDivElement>(tutorialOpen);
+  const shortcutsRef = useFocusTrap<HTMLDivElement>(shortcutsOpen);
 
   // Escape closes the mobile drawer while it is open (#787).
   useEffect(() => {
@@ -261,6 +263,66 @@ export default function DashboardLayout({
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [tutorialOpen]);
+
+  // Escape closes the shortcuts help overlay (#956).
+  useEffect(() => {
+    if (!shortcutsOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setShortcutsOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [shortcutsOpen]);
+
+  // Global keyboard shortcuts for common dashboard actions (#956).
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+
+      if (event.key === '?') {
+        event.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+        return;
+      }
+
+      // Don't navigate with single-key shortcuts while a modal overlay is open.
+      if (tutorialOpen || shortcutsOpen || mobileNavOpen) return;
+
+      const key = event.key.toLowerCase();
+      if (key === 'c') {
+        event.preventDefault();
+        router.push('/dashboard/payments/create');
+        return;
+      }
+      if (key === 's') {
+        event.preventDefault();
+        router.push('/dashboard/settlements');
+        return;
+      }
+      if (key === 'p') {
+        event.preventDefault();
+        router.push('/dashboard/payments');
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [router, tutorialOpen, shortcutsOpen, mobileNavOpen]);
 
   // Prevent the page behind the drawer from scrolling while it is open.
   useEffect(() => {
@@ -545,6 +607,56 @@ export default function DashboardLayout({
                 ))}
               </ol>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Keyboard shortcuts help overlay (#956) */}
+      {shortcutsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={() => setShortcutsOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            ref={shortcutsRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Keyboard shortcuts"
+            className="relative w-full max-w-md rounded-xl bg-white dark:bg-gray-900 p-6 shadow-xl"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                Keyboard shortcuts
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(false)}
+                aria-label="Close shortcuts help"
+                className="p-1 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+              Use these shortcuts from anywhere in the dashboard.
+            </p>
+            <ul className="mt-4 space-y-3 text-sm">
+              {[
+                { key: 'C', description: 'Open Create Payment form' },
+                { key: 'S', description: 'Go to Settlements' },
+                { key: 'P', description: 'Go to Payments' },
+                { key: '?', description: 'Show or hide this help' },
+              ].map((shortcut) => (
+                <li key={shortcut.key} className="flex items-center justify-between gap-4">
+                  <span className="text-gray-700 dark:text-gray-200">{shortcut.description}</span>
+                  <kbd className="inline-flex min-w-[2rem] items-center justify-center rounded border border-gray-300 bg-gray-50 px-2 py-1 font-mono text-xs font-semibold text-gray-800 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
+                    {shortcut.key}
+                  </kbd>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       )}

@@ -175,6 +175,19 @@ Notes:
 - When introducing new brand tokens, verify contrast with a WCAG contrast checker
   before use in text/background pairings.
 
+## Keyboard shortcuts
+
+When using the dashboard, these shortcuts are available (press `?` to open the in-app help overlay):
+
+| Key | Action |
+| --- | --- |
+| `C` | Open Create Payment form |
+| `S` | Go to Settlements |
+| `P` | Go to Payments |
+| `?` | Show/hide keyboard shortcuts help |
+
+Shortcuts are disabled while typing in form fields.
+
 ## Handsoff notes
 
 <!-- handsoff-issue-1032 -->

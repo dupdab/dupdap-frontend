@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { QrCode, Link2, Layers, Plus } from 'lucide-react';
+import { format } from 'date-fns';
 
 type PaymentOrigin = 'qr' | 'link' | 'batch';
 
@@ -236,7 +237,9 @@ export default function PaymentsPage() {
                   <td className="py-2">{payment.status}</td>
                   <td className="py-2">{payment.customerEmail ?? '—'}</td>
                   <td className="py-2">
-                    {new Date(payment.createdAt).toLocaleDateString()}
+                    <span title={new Date(payment.createdAt).toISOString()}>
+                      {format(new Date(payment.createdAt), 'dd MMM yyyy HH:mm')}
+                    </span>
                   </td>
                 </tr>
               );

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { format } from "date-fns";
 
 export interface PaymentRowData {
   id: string;
@@ -34,7 +35,13 @@ export function PaymentRow({ payment }: PaymentRowProps) {
           </span>
         </td>
         <td className="hidden px-4 py-3 text-sm text-gray-600 md:table-cell">
-          {payment.createdAt ?? "—"}
+          {payment.createdAt ? (
+            <span title={new Date(payment.createdAt).toISOString()}>
+              {format(new Date(payment.createdAt), 'dd MMM yyyy HH:mm')}
+            </span>
+          ) : (
+            "—"
+          )}
         </td>
         <td className="hidden px-4 py-3 text-sm text-gray-600 md:table-cell">
           {payment.method ?? "—"}
@@ -62,7 +69,15 @@ export function PaymentRow({ payment }: PaymentRowProps) {
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
               <div>
                 <dt className="text-xs text-gray-500">Date</dt>
-                <dd>{payment.createdAt ?? "—"}</dd>
+                <dd>
+                  {payment.createdAt ? (
+                    <span title={new Date(payment.createdAt).toISOString()}>
+                      {format(new Date(payment.createdAt), 'dd MMM yyyy HH:mm')}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
+                </dd>
               </div>
               <div>
                 <dt className="text-xs text-gray-500">Method</dt>
